@@ -8,6 +8,9 @@ interface Profile {
   email: string;
   role: "influencer" | "client";
   status: string;
+  subscription_status?: string;
+  subscription_plan?: string;
+  subscription_expires_at?: string;
 }
 
 interface AuthContextType {
@@ -18,6 +21,7 @@ interface AuthContextType {
   login: (email: string, password: string, expectedRole?: "influencer" | "client") => Promise<string | null>;
   register: (email: string, password: string, name: string, role: "influencer" | "client") => Promise<string | null>;
   logout: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>(null!);
@@ -125,8 +129,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setProfile(null);
   };
 
+  const refreshProfile = async () => {
+    if (user) await fetchProfile(user.id);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, session, profile, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, session, profile, loading, login, register, logout, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { talentCategories, talents as staticTalents } from "@/data/site";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/context/AuthContext";
 
 interface DBTalent {
   id: string;
+  user_id: string;
   name: string;
   category: string;
   followers: string;
@@ -23,14 +25,37 @@ interface DBTalent {
 const TalentPage = () => {
   const [active, setActive] = useState<string>("All");
   const [dbTalents, setDbTalents] = useState<DBTalent[]>([]);
+  const { user, profile } = useAuth();
+  const navigate = useNavigate();
+
+  const isInfluencer = profile?.role === "influencer";
+  const isClient = profile?.role === "client";
+  const isSubscribed = profile?.subscription_status === "active";
 
   useEffect(() => {
     supabase.from("talent_profiles").select("*").eq("status", "approved")
       .then(({ data }) => setDbTalents(data ?? []));
   }, []);
 
-  const filtered = active === "All" ? staticTalents : staticTalents.filter((t) => t.category === active);
-  const filteredDb = active === "All" ? dbTalents : dbTalents.filter((t) => t.category === active);
+  const visibleDbTalents = isInfluencer
+    ? dbTalents.filter((t) => t.user_id === user?.id)
+    : dbTalents;
+
+  const visibleStatic = isInfluencer ? [] : staticTalents;
+  const filtered = active === "All" ? visibleStatic : visibleStatic.filter((t) => t.category === active);
+  const filteredDb = active === "All" ? visibleDbTalents : visibleDbTalents.filter((t) => t.category === active);
+
+  const handleViewProfile = (id: string) => {
+    if (!user) { navigate("/login/client"); return; }
+    if (!isSubscribed && !isInfluencer) { navigate("/subscription"); return; }
+    navigate(`/talent/${id}`);
+  };
+
+  const handleBookNow = () => {
+    if (!user) { navigate("/login/client"); return; }
+    if (!isSubscribed && !isInfluencer) { navigate("/subscription"); return; }
+    navigate("/payment");
+  };
 
   return (
     <>
@@ -39,6 +64,14 @@ const TalentPage = () => {
         title={<>Explore <span className="italic text-primary">Talent</span></>}
         description="Find the perfect influencer, celebrity, or creative professional for your next campaign."
       />
+
+      {isInfluencer && (
+        <section className="container-editorial pb-8">
+          <div className="bg-surface border border-border p-5 text-center">
+            <p className="text-muted-foreground text-sm">You can only view your own profile on this page.</p>
+          </div>
+        </section>
+      )}
 
       {/* Categories */}
       <section className="container-editorial pb-12">
@@ -80,22 +113,22 @@ const TalentPage = () => {
                   </div>
                 </div>
                 <p className="text-muted-foreground text-sm font-light leading-relaxed mb-4 flex-1">{t.bio}</p>
-                <div className="text-xs text-muted-foreground mb-1 uppercase tracking-widest">Previous Work</div>
-                <div className="text-sm mb-5">{t.work}</div>
                 <div className="text-primary font-serif text-xl mb-5">{t.price}</div>
                 <div className="grid grid-cols-2 gap-2 mt-auto">
-                  <button className="border border-border py-3 text-[11px] uppercase tracking-[0.2em] hover:border-primary hover:text-primary transition-colors">
+                  <button onClick={() => handleViewProfile(t.id)}
+                    className="border border-border py-3 text-[11px] uppercase tracking-[0.2em] hover:border-primary hover:text-primary transition-colors">
                     View Profile
                   </button>
-                  <Link to="/payment" className="bg-primary text-primary-foreground py-3 text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors text-center">
+                  <button onClick={handleBookNow}
+                    className="bg-primary text-primary-foreground py-3 text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors">
                     Book Now
-                  </Link>
+                  </button>
                 </div>
               </div>
             </article>
           ))}
 
-          {/* DB approved influencers */}
+          {/* DB approved talents */}
           {filteredDb.map((t) => (
             <article key={t.id} className="bg-surface border border-border group flex flex-col">
               <div className="aspect-[4/5] overflow-hidden bg-background">
@@ -129,20 +162,30 @@ const TalentPage = () => {
                 <div className="text-primary font-serif text-xl mb-5">
                   {t.request_quote ? "Request Quote" : t.pricing || "—"}
                 </div>
-                <div className="grid grid-cols-2 gap-2 mt-auto">
-                  <Link to={`/talent/${t.id}`}
-                    className="border border-border py-3 text-[11px] uppercase tracking-[0.2em] hover:border-primary hover:text-primary transition-colors text-center">
-                    View Profile
-                  </Link>
-                  <Link to="/payment"
-                    className="bg-primary text-primary-foreground py-3 text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors text-center">
-                    Book Now
-                  </Link>
-                </div>
+                {isInfluencer ? (
+                  <button onClick={() => navigate(`/talent/${t.id}`)}
+                    className="border border-primary text-primary py-3 text-[11px] uppercase tracking-[0.2em] hover:bg-primary hover:text-primary-foreground transition-colors text-center">
+                    View My Profile
+                  </button>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2 mt-auto">
+                    <button onClick={() => handleViewProfile(t.id)}
+                      className="border border-border py-3 text-[11px] uppercase tracking-[0.2em] hover:border-primary hover:text-primary transition-colors text-center">
+                      View Profile
+                    </button>
+                    <button onClick={handleBookNow}
+                      className="bg-primary text-primary-foreground py-3 text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors text-center">
+                      Book Now
+                    </button>
+                  </div>
+                )}
               </div>
             </article>
           ))}
 
+          {filtered.length === 0 && filteredDb.length === 0 && (
+            <p className="text-muted-foreground text-sm col-span-full text-center py-16">No talent found in this category.</p>
+          )}
         </div>
       </section>
     </>

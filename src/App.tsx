@@ -26,6 +26,8 @@ import ClientLogin from "./pages/login/ClientLogin.tsx";
 import LoginLanding from "./pages/login/LoginLanding.tsx";
 import ResetPassword from "./pages/login/ResetPassword.tsx";
 
+import SubscriptionPage from "./pages/Subscription.tsx";
+
 const queryClient = new QueryClient();
 
 const App = () => (
@@ -57,6 +59,7 @@ const App = () => (
               <Route path="/contact" element={<Contact />} />
               <Route path="/founder" element={<Founder />} />
               <Route path="/achievements" element={<Achievements />} />
+              <Route path="/subscription" element={<SubscriptionPage />} />
               <Route path="/influencer/dashboard" element={<InfluencerDashboard />} />
               <Route path="/client/dashboard" element={<ClientDashboard />} />
               <Route path="*" element={<NotFound />} />
