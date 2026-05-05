@@ -90,6 +90,13 @@ const AdminPanel = () => {
     else setTalents((prev) => prev.map((t) => (t.id === id ? { ...t, status } : t)));
   };
 
+  const deleteTalent = async (id: string) => {
+    if (!confirm("Delete this talent profile?")) return;
+    const { error } = await getAdminClient().from("talent_profiles").delete().eq("id", id);
+    if (error) logger.error("Failed to delete talent", error);
+    else setTalents((prev) => prev.filter((t) => t.id !== id));
+  };
+
   const logout = () => {
     sessionStorage.removeItem("admin_auth");
     navigate("/admin");
@@ -209,6 +216,10 @@ const AdminPanel = () => {
                           Reject
                         </button>
                       )}
+                      <button onClick={() => deleteTalent(t.id)}
+                        className="py-2 px-4 text-[10px] uppercase tracking-[0.2em] bg-red-900/20 text-red-400 hover:bg-red-900/40 transition-colors">
+                        Delete
+                      </button>
                     </div>
                   </div>
                 </div>

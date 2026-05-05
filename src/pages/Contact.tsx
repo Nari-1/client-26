@@ -74,7 +74,7 @@ const ContactPage = () => {
           <div className="eyebrow">Reach us</div>
           {[
             { Icon: Mail, label: "Email", value: "support@goldenmaxmedia.com" },
-            { Icon: Phone, label: "Phone", value: "+91 00000 00000" },
+            { Icon: Phone, label: "Phone", value: "+91 90146 14702" },
             { Icon: MapPin, label: "Location", value: "Andhra Pradesh, India" },
           ].map(({ Icon, label, value }) => (
             <div key={label} className="border-t border-border pt-6">

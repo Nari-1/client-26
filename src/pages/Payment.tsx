@@ -1,13 +1,22 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Lock } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/context/AuthContext";
 
 const PaymentPage = () => {
   const [method, setMethod] = useState("upi");
+  const { user } = useAuth();
+  const navigate = useNavigate();
 
   const handlePay = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) {
+      toast.error("Please login to complete your booking.");
+      navigate("/login/client");
+      return;
+    }
     toast.success("Booking confirmed (demo). Our team will reach out shortly.");
   };
 
@@ -19,7 +28,22 @@ const PaymentPage = () => {
         description="Complete your booking securely with our trusted payment system."
       />
 
-      <section className="container-editorial pb-32">
+      {!user ? (
+        <section className="container-editorial pb-32 text-center">
+          <p className="text-muted-foreground mb-6 text-lg">You need to be logged in to complete a booking.</p>
+          <div className="flex gap-4 justify-center">
+            <button onClick={() => navigate("/login/client")}
+              className="bg-primary text-primary-foreground px-10 py-4 text-xs uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors">
+              Login as Client
+            </button>
+            <button onClick={() => navigate("/login/influencer")}
+              className="border border-border text-muted-foreground px-10 py-4 text-xs uppercase tracking-[0.2em] hover:border-primary hover:text-primary transition-colors">
+              Login as Influencer
+            </button>
+          </div>
+        </section>
+      ) : (
+        <section className="container-editorial pb-32">
         <form onSubmit={handlePay} className="grid md:grid-cols-12 gap-10">
           {/* Order Summary */}
           <aside className="md:col-span-5 bg-surface border border-border p-8 h-fit">
@@ -130,7 +154,8 @@ const PaymentPage = () => {
             </button>
           </div>
         </form>
-      </section>
+        </section>
+      )}
     </>
   );
 };

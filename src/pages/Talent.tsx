@@ -30,6 +30,7 @@ const TalentPage = () => {
   }, []);
 
   const filtered = active === "All" ? staticTalents : staticTalents.filter((t) => t.category === active);
+  const filteredDb = active === "All" ? dbTalents : dbTalents.filter((t) => t.category === active);
 
   return (
     <>
@@ -95,7 +96,7 @@ const TalentPage = () => {
           ))}
 
           {/* DB approved influencers */}
-          {dbTalents.map((t) => (
+          {filteredDb.map((t) => (
             <article key={t.id} className="bg-surface border border-border group flex flex-col">
               <div className="aspect-[4/5] overflow-hidden bg-background">
                 {t.image_url ? (

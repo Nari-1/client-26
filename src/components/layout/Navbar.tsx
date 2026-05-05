@@ -21,6 +21,11 @@ export const Navbar = () => {
   const { user, profile, logout } = useAuth();
   const dropdownRef = useRef<HTMLDivElement>(null);
 
+  const role = profile?.role ?? (user?.user_metadata?.role as string) ?? "client";
+  const dashboardLink = role === "influencer" ? "/influencer/dashboard" : "/client/dashboard";
+  const roleLabel = role === "influencer" ? "Influencer" : "Client";
+  const initials = profile?.name ? profile.name.charAt(0).toUpperCase() : "U";
+
   useEffect(() => setOpen(false), [location.pathname]);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -29,12 +34,10 @@ export const Navbar = () => {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Close dropdown on outside click
   useEffect(() => {
     const handler = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node))
         setDropdown(false);
-      }
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
@@ -45,9 +48,6 @@ export const Navbar = () => {
     await logout();
     navigate("/login");
   };
-
-  const dashboardLink = profile?.role === "influencer" ? "/influencer/dashboard" : "/client/dashboard";
-  const initials = profile?.name ? profile.name.charAt(0).toUpperCase() : "U";
 
   return (
     <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${
@@ -74,11 +74,7 @@ export const Navbar = () => {
         <div className="hidden lg:flex items-center gap-6">
           {user ? (
             <div className="relative" ref={dropdownRef}>
-              <button
-                onClick={() => setDropdown((v) => !v)}
-                className="flex items-center gap-2 group"
-              >
-                {/* Avatar */}
+              <button onClick={() => setDropdown((v) => !v)} className="flex items-center gap-2 group">
                 <div className="w-9 h-9 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-serif text-sm font-semibold">
                   {initials}
                 </div>
@@ -88,13 +84,10 @@ export const Navbar = () => {
                 <ChevronDown className={`size-3 text-muted-foreground transition-transform ${dropdown ? "rotate-180" : ""}`} />
               </button>
 
-              {/* Dropdown */}
               {dropdown && (
                 <div className="absolute right-0 top-full mt-2 w-52 bg-surface border border-border shadow-elegant z-50">
                   <div className="px-4 py-3 border-b border-border">
-                    <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-                      {profile?.role === "influencer" ? "Influencer" : "Client"}
-                    </div>
+                    <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{roleLabel}</div>
                     <div className="text-sm font-medium text-foreground truncate">{profile?.name}</div>
                     <div className="text-xs text-muted-foreground truncate">{user.email}</div>
                   </div>
@@ -117,14 +110,12 @@ export const Navbar = () => {
               )}
             </div>
           ) : (
-            <Link to="/login"
-              className="text-[11px] uppercase tracking-[0.25em] font-medium text-muted-foreground hover:text-foreground transition-colors">
+            <Link to="/login" className="text-[11px] uppercase tracking-[0.25em] font-medium text-muted-foreground hover:text-foreground transition-colors">
               Login
             </Link>
           )}
-          {profile?.role !== "influencer" && (
-            <Link to="/talent"
-              className="bg-primary text-primary-foreground px-6 py-3 text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors duration-500">
+          {role !== "influencer" && (
+            <Link to="/talent" className="bg-primary text-primary-foreground px-6 py-3 text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors duration-500">
               Hire Talent
             </Link>
           )}
@@ -135,7 +126,6 @@ export const Navbar = () => {
         </button>
       </div>
 
-      {/* Mobile menu */}
       {open && (
         <div className="lg:hidden border-t border-border bg-background/95 backdrop-blur-lg">
           <nav className="container-editorial flex flex-col py-6 gap-4">
@@ -155,7 +145,7 @@ export const Navbar = () => {
                   </div>
                   <div>
                     <div className="text-sm font-medium text-foreground">{profile?.name}</div>
-                    <div className="text-xs text-muted-foreground">{profile?.role}</div>
+                    <div className="text-xs text-muted-foreground">{roleLabel}</div>
                   </div>
                 </div>
                 <button
@@ -172,9 +162,8 @@ export const Navbar = () => {
                 Login / Register
               </Link>
             )}
-            {profile?.role !== "influencer" && (
-              <Link to="/talent"
-                className="mt-2 bg-primary text-primary-foreground px-6 py-4 text-xs uppercase tracking-[0.2em] font-semibold text-center">
+            {role !== "influencer" && (
+              <Link to="/talent" className="mt-2 bg-primary text-primary-foreground px-6 py-4 text-xs uppercase tracking-[0.2em] font-semibold text-center">
                 Hire Talent
               </Link>
             )}

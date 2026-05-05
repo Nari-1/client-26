@@ -7,8 +7,9 @@ const ClientDashboard = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (!loading && !user) navigate("/login");
-  }, [user, loading]);
+    if (!loading && !user) navigate("/login/client");
+    if (!loading && user && profile && profile.role !== "client") navigate("/influencer/dashboard");
+  }, [user, profile, loading]);
 
   if (loading) return null;
 
@@ -20,7 +21,7 @@ const ClientDashboard = () => {
           <h1 className="headline-serif text-4xl">Welcome, <span className="text-primary italic">{profile?.name}</span></h1>
         </div>
         <button
-          onClick={async () => { await logout(); navigate("/login"); }}
+          onClick={async () => { await logout(); navigate("/login/client"); }}
           className="text-xs uppercase tracking-[0.2em] text-muted-foreground hover:text-primary transition-colors"
         >
           Logout
@@ -33,30 +34,30 @@ const ClientDashboard = () => {
       </div>
 
       <div className="grid md:grid-cols-2 gap-6 max-w-3xl">
-        {/* Option 1 */}
-        <Link
-          to="/services"
-          className="group border border-border bg-surface p-10 hover:border-primary transition-colors duration-300"
-        >
-          <div className="text-primary text-3xl font-serif mb-4">01</div>
-          <h2 className="font-serif text-2xl mb-3 group-hover:text-primary transition-colors">Website & Digital Services</h2>
-          <p className="text-muted-foreground text-sm leading-relaxed">
-            SEO, Meta Ads, Social Media Marketing, Video Production and more.
-          </p>
-          <div className="mt-6 text-[11px] uppercase tracking-[0.2em] text-primary">Explore Services →</div>
-        </Link>
-
-        {/* Option 2 */}
+        {/* Hire Talent */}
         <Link
           to="/talent"
           className="group border border-border bg-surface p-10 hover:border-primary transition-colors duration-300"
         >
-          <div className="text-primary text-3xl font-serif mb-4">02</div>
-          <h2 className="font-serif text-2xl mb-3 group-hover:text-primary transition-colors">Explore Talent</h2>
+          <div className="text-primary text-3xl font-serif mb-4">01</div>
+          <h2 className="font-serif text-2xl mb-3 group-hover:text-primary transition-colors">Hire Talent</h2>
           <p className="text-muted-foreground text-sm leading-relaxed">
             Browse 650+ influencers, celebrities, photographers and creative professionals.
           </p>
           <div className="mt-6 text-[11px] uppercase tracking-[0.2em] text-primary">Browse Talent →</div>
+        </Link>
+
+        {/* Services */}
+        <Link
+          to="/services"
+          className="group border border-border bg-surface p-10 hover:border-primary transition-colors duration-300"
+        >
+          <div className="text-primary text-3xl font-serif mb-4">02</div>
+          <h2 className="font-serif text-2xl mb-3 group-hover:text-primary transition-colors">Services</h2>
+          <p className="text-muted-foreground text-sm leading-relaxed">
+            SEO, Meta Ads, Social Media Marketing, Video Production and more.
+          </p>
+          <div className="mt-6 text-[11px] uppercase tracking-[0.2em] text-primary">Explore Services →</div>
         </Link>
       </div>
     </section>

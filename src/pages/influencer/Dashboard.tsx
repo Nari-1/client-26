@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -35,7 +35,10 @@ const InfluencerDashboard = () => {
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState(emptyForm);
 
-  useEffect(() => { if (!loading && !user) navigate("/login/influencer"); }, [user, loading]);
+  useEffect(() => {
+    if (!loading && !user) navigate("/login/influencer");
+    if (!loading && user && profile && profile.role !== "influencer") navigate("/client/dashboard");
+  }, [user, profile, loading]);
   useEffect(() => {
     if (user) fetchTalent();
     else if (!loading) setTalentLoading(false);
@@ -118,8 +121,8 @@ const InfluencerDashboard = () => {
       if (error) throw new Error(error.message);
 
       toast.success(talent ? "Profile updated! Awaiting re-approval." : "Profile submitted! Awaiting admin approval.");
+      await fetchTalent();
       setShowForm(false);
-      fetchTalent();
     } catch (err: any) {
       toast.error(err.message);
     }
@@ -146,6 +149,28 @@ const InfluencerDashboard = () => {
           className="text-xs uppercase tracking-[0.2em] text-muted-foreground hover:text-primary transition-colors">
           Logout
         </button>
+      </div>
+
+      {/* Quick links */}
+      <div className="grid md:grid-cols-2 gap-6 max-w-3xl mb-12">
+        <Link
+          to="/talent"
+          className="group border border-border bg-surface p-8 hover:border-primary transition-colors duration-300"
+        >
+          <div className="text-primary text-2xl font-serif mb-3">01</div>
+          <h2 className="font-serif text-xl mb-2 group-hover:text-primary transition-colors">Explore Talent</h2>
+          <p className="text-muted-foreground text-sm leading-relaxed">Browse other influencers and creative professionals on the platform.</p>
+          <div className="mt-4 text-[11px] uppercase tracking-[0.2em] text-primary">Browse Talent →</div>
+        </Link>
+        <Link
+          to="/services"
+          className="group border border-border bg-surface p-8 hover:border-primary transition-colors duration-300"
+        >
+          <div className="text-primary text-2xl font-serif mb-3">02</div>
+          <h2 className="font-serif text-xl mb-2 group-hover:text-primary transition-colors">View Services</h2>
+          <p className="text-muted-foreground text-sm leading-relaxed">Explore the services offered by GoldenMax Media.</p>
+          <div className="mt-4 text-[11px] uppercase tracking-[0.2em] text-primary">View Services →</div>
+        </Link>
       </div>
 
       {/* No profile yet */}
