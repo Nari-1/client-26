@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
+import { supabase } from "@/lib/supabase";
 
 const LoginPage = () => {
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -22,8 +23,14 @@ const LoginPage = () => {
       if (error) {
         toast.error(error);
       } else {
+        // fetch role to redirect correctly
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+          if (profile?.role === "influencer") navigate("/influencer/dashboard");
+          else navigate("/client/dashboard");
+        }
         toast.success("Welcome back!");
-        navigate("/");
       }
     } else {
       const error = await register(email, password, name, audience);
@@ -32,8 +39,8 @@ const LoginPage = () => {
       } else {
         toast.success(
           audience === "influencer"
-            ? "Account created! Awaiting admin approval."
-            : "Account created! You can now log in."
+            ? "Account created! Please login."
+            : "Account created! Please login."
         );
         setMode("login");
       }
@@ -44,13 +51,12 @@ const LoginPage = () => {
   return (
     <section className="container-editorial pt-16 pb-32">
       <div className="grid md:grid-cols-12 gap-12">
-        {/* Left: Pitch */}
+        {/* Left */}
         <div className="md:col-span-6 bg-surface border border-border p-10 md:p-14">
           <div className="eyebrow mb-6">Join GoldenMaxMedia</div>
           <h1 className="headline-serif text-4xl md:text-5xl mb-10">
             Two sides. <span className="italic text-primary">One platform.</span>
           </h1>
-
           <div className="grid grid-cols-2 gap-2 mb-8">
             {(["influencer", "client"] as const).map((a) => (
               <button
@@ -66,7 +72,6 @@ const LoginPage = () => {
               </button>
             ))}
           </div>
-
           {audience === "influencer" ? (
             <ul className="space-y-3 text-foreground/85">
               <li className="flex gap-3"><span className="text-primary">→</span> Create your profile</li>
@@ -99,7 +104,6 @@ const LoginPage = () => {
               </button>
             ))}
           </div>
-
           <form onSubmit={onSubmit} className="space-y-6">
             {mode === "register" && (
               <input

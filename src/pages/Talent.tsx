@@ -7,8 +7,11 @@ import { supabase } from "@/lib/supabase";
 interface DBTalent {
   id: string;
   name: string;
-  email: string;
-  role: string;
+  skills: string;
+  amount: string;
+  experience: string;
+  bio: string;
+  image_url: string;
   status: string;
 }
 
@@ -18,9 +21,8 @@ const TalentPage = () => {
 
   useEffect(() => {
     supabase
-      .from("profiles")
+      .from("talent_profiles")
       .select("*")
-      .eq("role", "influencer")
       .eq("status", "approved")
       .then(({ data }) => setDbTalents(data ?? []));
   }, []);
@@ -60,12 +62,7 @@ const TalentPage = () => {
           {filtered.map((t) => (
             <article key={t.id} className="bg-surface border border-border group flex flex-col">
               <div className="aspect-[4/5] overflow-hidden bg-background">
-                <img
-                  src={t.image}
-                  alt={t.name}
-                  loading="lazy"
-                  className="w-full h-full object-cover grayscale group-hover:grayscale-0 group-hover:scale-105 transition-all duration-700"
-                />
+                <img src={t.image} alt={t.name} loading="lazy" className="w-full h-full object-cover grayscale group-hover:grayscale-0 group-hover:scale-105 transition-all duration-700" />
               </div>
               <div className="p-6 flex flex-col flex-1">
                 <div className="text-[10px] uppercase tracking-[0.25em] text-primary mb-2">{t.category}</div>
@@ -85,37 +82,47 @@ const TalentPage = () => {
                 <div className="text-sm mb-5">{t.work}</div>
                 <div className="text-primary font-serif text-xl mb-5">{t.price}</div>
                 <div className="grid grid-cols-2 gap-2 mt-auto">
-                  <button className="border border-border py-3 text-[11px] uppercase tracking-[0.2em] hover:border-primary hover:text-primary transition-colors">
-                    View Profile
-                  </button>
-                  <Link
-                    to="/payment"
-                    className="bg-primary text-primary-foreground py-3 text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors text-center"
-                  >
-                    Book Now
-                  </Link>
+                  <button className="border border-border py-3 text-[11px] uppercase tracking-[0.2em] hover:border-primary hover:text-primary transition-colors">View Profile</button>
+                  <Link to="/payment" className="bg-primary text-primary-foreground py-3 text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors text-center">Book Now</Link>
+                </div>
+              </div>
+            </article>
+          ))}
+
+          {/* DB approved influencers */}
+          {dbTalents.map((t) => (
+            <article key={t.id} className="bg-surface border border-border group flex flex-col">
+              <div className="aspect-[4/5] overflow-hidden bg-background">
+                {t.image_url ? (
+                  <img src={t.image_url} alt={t.name} loading="lazy" className="w-full h-full object-cover grayscale group-hover:grayscale-0 group-hover:scale-105 transition-all duration-700" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-muted-foreground text-sm">No Image</div>
+                )}
+              </div>
+              <div className="p-6 flex flex-col flex-1">
+                <div className="text-[10px] uppercase tracking-[0.25em] text-primary mb-2">{t.skills}</div>
+                <h3 className="font-serif text-2xl mb-3">{t.name}</h3>
+                <div className="grid grid-cols-2 gap-2 text-xs mb-4 border-y border-border py-3">
+                  <div>
+                    <div className="text-muted-foreground uppercase tracking-widest text-[9px] mb-1">Experience</div>
+                    <div className="text-foreground">{t.experience}</div>
+                  </div>
+                  <div>
+                    <div className="text-muted-foreground uppercase tracking-widest text-[9px] mb-1">Rate</div>
+                    <div className="text-primary">{t.amount}</div>
+                  </div>
+                </div>
+                <p className="text-muted-foreground text-sm font-light leading-relaxed mb-4 flex-1">{t.bio}</p>
+                <div className="text-primary font-serif text-xl mb-5">{t.amount}</div>
+                <div className="grid grid-cols-2 gap-2 mt-auto">
+                  <button className="border border-border py-3 text-[11px] uppercase tracking-[0.2em] hover:border-primary hover:text-primary transition-colors">View Profile</button>
+                  <Link to="/payment" className="bg-primary text-primary-foreground py-3 text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors text-center">Book Now</Link>
                 </div>
               </div>
             </article>
           ))}
         </div>
       </section>
-
-      {/* Approved registered influencers from DB */}
-      {dbTalents.length > 0 && (
-        <section className="container-editorial pb-32">
-          <div className="text-[11px] uppercase tracking-[0.3em] text-primary mb-6">Registered Influencers</div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {dbTalents.map((t) => (
-              <article key={t.id} className="bg-surface border border-border p-6">
-                <div className="text-[10px] uppercase tracking-[0.25em] text-primary mb-2">Influencer</div>
-                <h3 className="font-serif text-2xl mb-2">{t.name}</h3>
-                <p className="text-muted-foreground text-sm">{t.email}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
     </>
   );
 };

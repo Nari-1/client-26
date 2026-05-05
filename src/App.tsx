@@ -14,11 +14,15 @@ import Services from "./pages/Services.tsx";
 import Payment from "./pages/Payment.tsx";
 import Contact from "./pages/Contact.tsx";
 import Founder from "./pages/Founder.tsx";
-import Login from "./pages/Login.tsx";
 import Achievements from "./pages/Achievements.tsx";
 import AdminLogin from "./pages/admin/AdminLogin.tsx";
 import AdminPanel from "./pages/admin/AdminPanel.tsx";
 import AdminLogs from "./pages/admin/AdminLogs.tsx";
+import InfluencerDashboard from "./pages/influencer/Dashboard.tsx";
+import ClientDashboard from "./pages/client/Dashboard.tsx";
+import InfluencerLogin from "./pages/login/InfluencerLogin.tsx";
+import ClientLogin from "./pages/login/ClientLogin.tsx";
+import LoginLanding from "./pages/login/LoginLanding.tsx";
 
 const queryClient = new QueryClient();
 
@@ -30,10 +34,13 @@ const App = () => (
         <Sonner />
         <BrowserRouter>
           <Routes>
-            {/* Admin routes — no site layout */}
+            {/* Standalone pages — no site layout */}
             <Route path="/admin" element={<AdminLogin />} />
             <Route path="/admin/panel" element={<AdminPanel />} />
             <Route path="/admin/logs" element={<AdminLogs />} />
+            <Route path="/login" element={<LoginLanding />} />
+            <Route path="/login/influencer" element={<InfluencerLogin />} />
+            <Route path="/login/client" element={<ClientLogin />} />
 
             {/* Main site */}
             <Route element={<SiteLayout />}>
@@ -45,8 +52,9 @@ const App = () => (
               <Route path="/payment" element={<Payment />} />
               <Route path="/contact" element={<Contact />} />
               <Route path="/founder" element={<Founder />} />
-              <Route path="/login" element={<Login />} />
               <Route path="/achievements" element={<Achievements />} />
+              <Route path="/influencer/dashboard" element={<InfluencerDashboard />} />
+              <Route path="/client/dashboard" element={<ClientDashboard />} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>

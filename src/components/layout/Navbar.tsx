@@ -1,6 +1,7 @@
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 
 const links = [
   { to: "/talent", label: "Talent" },
@@ -15,6 +16,8 @@ export const Navbar = () => {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user, profile, logout } = useAuth();
 
   useEffect(() => setOpen(false), [location.pathname]);
   useEffect(() => {
@@ -23,6 +26,13 @@ export const Navbar = () => {
     window.addEventListener("scroll", onScroll);
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  const handleLogout = async () => {
+    await logout();
+    navigate("/login");
+  };
+
+  const dashboardLink = profile?.role === "influencer" ? "/influencer/dashboard" : "/client/dashboard";
 
   return (
     <header
@@ -52,18 +62,37 @@ export const Navbar = () => {
         </nav>
 
         <div className="hidden lg:flex items-center gap-6">
-          <Link
-            to="/login"
-            className="text-[11px] uppercase tracking-[0.25em] font-medium text-muted-foreground hover:text-foreground transition-colors"
-          >
-            Login
-          </Link>
-          <Link
-            to="/talent"
-            className="bg-primary text-primary-foreground px-6 py-3 text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors duration-500"
-          >
-            Hire Talent
-          </Link>
+          {user ? (
+            <>
+              <Link
+                to={dashboardLink}
+                className="text-[11px] uppercase tracking-[0.25em] font-medium text-muted-foreground hover:text-foreground transition-colors"
+              >
+                {profile?.name ?? "Dashboard"}
+              </Link>
+              <button
+                onClick={handleLogout}
+                className="text-[11px] uppercase tracking-[0.25em] font-medium text-muted-foreground hover:text-primary transition-colors"
+              >
+                Logout
+              </button>
+            </>
+          ) : (
+            <Link
+              to="/login"
+              className="text-[11px] uppercase tracking-[0.25em] font-medium text-muted-foreground hover:text-foreground transition-colors"
+            >
+              Login
+            </Link>
+          )}
+          {profile?.role !== "influencer" && (
+            <Link
+              to="/talent"
+              className="bg-primary text-primary-foreground px-6 py-3 text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors duration-500"
+            >
+              Hire Talent
+            </Link>
+          )}
         </div>
 
         <button
@@ -92,9 +121,20 @@ export const Navbar = () => {
                 {l.label}
               </NavLink>
             ))}
-            <Link to="/login" className="text-sm uppercase tracking-[0.2em] py-2 text-muted-foreground">
-              Login / Register
-            </Link>
+            {user ? (
+              <>
+                <Link to={dashboardLink} className="text-sm uppercase tracking-[0.2em] py-2 text-muted-foreground">
+                  {profile?.name ?? "Dashboard"}
+                </Link>
+                <button onClick={handleLogout} className="text-left text-sm uppercase tracking-[0.2em] py-2 text-muted-foreground">
+                  Logout
+                </button>
+              </>
+            ) : (
+              <Link to="/login" className="text-sm uppercase tracking-[0.2em] py-2 text-muted-foreground">
+                Login / Register
+              </Link>
+            )}
             <Link
               to="/talent"
               className="mt-2 bg-primary text-primary-foreground px-6 py-4 text-xs uppercase tracking-[0.2em] font-semibold text-center"
