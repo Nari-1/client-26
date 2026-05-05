@@ -3,9 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { createClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 
-const adminSupabase = createClient(
+const getAdminClient = () => createClient(
   import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_SERVICE_ROLE_KEY
+  import.meta.env.VITE_SUPABASE_SERVICE_ROLE_KEY,
+  { auth: { persistSession: false, autoRefreshToken: false } }
 );
 
 interface Profile {
@@ -20,11 +21,23 @@ interface TalentProfile {
   id: string;
   user_id: string;
   name: string;
+  category: string;
   skills: string;
-  amount: string;
-  experience: string;
+  followers: string;
+  engagement_rate: string;
   bio: string;
+  previous_work: string;
+  pricing: string;
+  basic_rate: string;
+  premium_rate: string;
+  expert_rate: string;
+  request_quote: boolean;
   image_url: string;
+  work_image_url: string;
+  experience: string;
+  phone: string;
+  email: string;
+  instagram_id: string;
   status: string;
 }
 
@@ -45,26 +58,20 @@ const AdminPanel = () => {
   }, []);
 
   const fetchAll = async () => {
-    logger.info("Fetching all data from Supabase");
-    logger.debug("Service key present", !!import.meta.env.VITE_SUPABASE_SERVICE_ROLE_KEY);
-    logger.debug("Supabase URL", import.meta.env.VITE_SUPABASE_URL);
+    setLoading(true);
+    const db = getAdminClient();
+    logger.info("Fetching all data");
 
     const [{ data: profileData, error: profileError }, { data: talentData, error: talentError }] = await Promise.all([
-      adminSupabase.from("profiles").select("*"),
-      adminSupabase.from("talent_profiles").select("*"),
+      db.from("profiles").select("*"),
+      db.from("talent_profiles").select("*"),
     ]);
 
-    if (profileError) {
-      logger.error("Profiles fetch error", { message: profileError.message, code: profileError.code });
-    } else {
-      logger.info("Profiles fetched", { count: profileData?.length ?? 0, data: profileData });
-    }
+    if (profileError) logger.error("Profiles error", { message: profileError.message });
+    else logger.info("Profiles fetched", { count: profileData?.length ?? 0 });
 
-    if (talentError) {
-      logger.error("Talent profiles fetch error", { message: talentError.message, code: talentError.code });
-    } else {
-      logger.info("Talent profiles fetched", { count: talentData?.length ?? 0, data: talentData });
-    }
+    if (talentError) logger.error("Talents error", { message: talentError.message });
+    else logger.info("Talents fetched", { count: talentData?.length ?? 0 });
 
     setProfiles(profileData ?? []);
     setTalents(talentData ?? []);
@@ -72,17 +79,15 @@ const AdminPanel = () => {
   };
 
   const updateProfileStatus = async (id: string, status: "approved" | "rejected") => {
-    logger.info("Updating profile status", { id, status });
-    const { error } = await adminSupabase.from("profiles").update({ status }).eq("id", id);
+    const { error } = await getAdminClient().from("profiles").update({ status }).eq("id", id);
     if (error) logger.error("Failed to update profile status", error);
-    setProfiles((prev) => prev.map((p) => (p.id === id ? { ...p, status } : p)));
+    else setProfiles((prev) => prev.map((p) => (p.id === id ? { ...p, status } : p)));
   };
 
   const updateTalentStatus = async (id: string, status: "approved" | "rejected") => {
-    logger.info("Updating talent status", { id, status });
-    const { error } = await adminSupabase.from("talent_profiles").update({ status }).eq("id", id);
+    const { error } = await getAdminClient().from("talent_profiles").update({ status }).eq("id", id);
     if (error) logger.error("Failed to update talent status", error);
-    setTalents((prev) => prev.map((t) => (t.id === id ? { ...t, status } : t)));
+    else setTalents((prev) => prev.map((t) => (t.id === id ? { ...t, status } : t)));
   };
 
   const logout = () => {
@@ -131,17 +136,14 @@ const AdminPanel = () => {
           ))}
         </div>
 
-        {/* Main tabs */}
+        {/* Tabs */}
         <div className="flex gap-8 border-b border-border mb-8">
           {(["talents", "users"] as const).map((t) => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
+            <button key={t} onClick={() => setTab(t)}
               className={`pb-4 text-xs uppercase tracking-[0.25em] border-b-2 -mb-px transition-colors ${
                 tab === t ? "text-primary border-primary" : "text-muted-foreground border-transparent"
-              }`}
-            >
-              {t === "talents" ? "Talent Submissions" : "All Users"}
+              }`}>
+              {t === "talents" ? `Talent Submissions (${talents.length})` : `All Users (${profiles.length})`}
             </button>
           ))}
         </div>
@@ -149,7 +151,6 @@ const AdminPanel = () => {
         {loading ? (
           <p className="text-muted-foreground text-sm">Loading...</p>
         ) : tab === "talents" ? (
-          /* Talent submissions */
           talents.length === 0 ? (
             <p className="text-muted-foreground text-sm">No talent submissions yet.</p>
           ) : (
@@ -162,28 +163,49 @@ const AdminPanel = () => {
                     </div>
                   )}
                   <div className="p-6">
-                    <div className="flex items-start justify-between mb-3">
-                      <h3 className="font-serif text-xl">{t.name}</h3>
+                    <div className="flex items-start justify-between mb-4">
+                      <div>
+                        <h3 className="font-serif text-xl">{t.name}</h3>
+                        <div className="text-[10px] uppercase tracking-[0.2em] text-primary mt-1">{t.category}</div>
+                      </div>
                       <span className={`text-[10px] uppercase tracking-[0.2em] px-2 py-1 ${
                         t.status === "approved" ? "bg-green-500/10 text-green-400"
                         : t.status === "rejected" ? "bg-red-500/10 text-red-400"
                         : "bg-yellow-500/10 text-yellow-400"
                       }`}>{t.status}</span>
                     </div>
-                    <div className="space-y-2 text-sm text-muted-foreground mb-4">
-                      <div><span className="text-[10px] uppercase tracking-widest text-foreground/50">Skills: </span>{t.skills}</div>
-                      <div><span className="text-[10px] uppercase tracking-widest text-foreground/50">Rate: </span><span className="text-primary">{t.amount}</span></div>
-                      <div><span className="text-[10px] uppercase tracking-widest text-foreground/50">Experience: </span>{t.experience}</div>
-                      <div><span className="text-[10px] uppercase tracking-widest text-foreground/50">Bio: </span>{t.bio}</div>
+                    <div className="space-y-1 text-sm text-muted-foreground mb-4">
+                      {t.followers && <div><span className="text-foreground/50 text-[10px] uppercase tracking-widest">Followers: </span>{t.followers}</div>}
+                      {t.engagement_rate && <div><span className="text-foreground/50 text-[10px] uppercase tracking-widest">Engagement: </span>{t.engagement_rate}</div>}
+                      {t.skills && <div><span className="text-foreground/50 text-[10px] uppercase tracking-widest">Skills: </span>{t.skills}</div>}
+                      {t.experience && <div><span className="text-foreground/50 text-[10px] uppercase tracking-widest">Experience: </span>{t.experience}</div>}
+                      {t.phone && <div><span className="text-foreground/50 text-[10px] uppercase tracking-widest">Phone: </span>{t.phone}</div>}
+                      {t.email && <div><span className="text-foreground/50 text-[10px] uppercase tracking-widest">Email: </span>{t.email}</div>}
+                      {t.instagram_id && <div><span className="text-foreground/50 text-[10px] uppercase tracking-widest">Instagram: </span>{t.instagram_id}</div>}
+                      {t.bio && <div><span className="text-foreground/50 text-[10px] uppercase tracking-widest">Bio: </span>{t.bio}</div>}
+                      {t.previous_work && <div><span className="text-foreground/50 text-[10px] uppercase tracking-widest">Work: </span>{t.previous_work}</div>}
+                      {t.request_quote ? (
+                        <div><span className="text-foreground/50 text-[10px] uppercase tracking-widest">Pricing: </span><span className="text-primary">Request Quote</span></div>
+                      ) : t.pricing ? (
+                        <div><span className="text-foreground/50 text-[10px] uppercase tracking-widest">Pricing: </span><span className="text-primary">{t.pricing}</span></div>
+                      ) : null}
+                      {t.basic_rate && <div><span className="text-foreground/50 text-[10px] uppercase tracking-widest">Basic: </span>{t.basic_rate}</div>}
+                      {t.premium_rate && <div><span className="text-foreground/50 text-[10px] uppercase tracking-widest">Premium: </span>{t.premium_rate}</div>}
+                      {t.expert_rate && <div><span className="text-foreground/50 text-[10px] uppercase tracking-widest">Expert: </span>{t.expert_rate}</div>}
                     </div>
+                    {t.work_image_url && (
+                      <img src={t.work_image_url} alt="work" className="w-full h-20 object-cover border border-border mb-4" />
+                    )}
                     <div className="flex gap-3">
                       {t.status !== "approved" && (
-                        <button onClick={() => updateTalentStatus(t.id, "approved")} className="flex-1 py-2 text-[10px] uppercase tracking-[0.2em] bg-green-500/10 text-green-400 hover:bg-green-500/20 transition-colors">
+                        <button onClick={() => updateTalentStatus(t.id, "approved")}
+                          className="flex-1 py-2 text-[10px] uppercase tracking-[0.2em] bg-green-500/10 text-green-400 hover:bg-green-500/20 transition-colors">
                           Approve
                         </button>
                       )}
                       {t.status !== "rejected" && (
-                        <button onClick={() => updateTalentStatus(t.id, "rejected")} className="flex-1 py-2 text-[10px] uppercase tracking-[0.2em] bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors">
+                        <button onClick={() => updateTalentStatus(t.id, "rejected")}
+                          className="flex-1 py-2 text-[10px] uppercase tracking-[0.2em] bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors">
                           Reject
                         </button>
                       )}
@@ -194,17 +216,13 @@ const AdminPanel = () => {
             </div>
           )
         ) : (
-          /* Users table */
           <>
             <div className="flex gap-6 border-b border-border mb-8">
               {(["all", "influencer", "client"] as const).map((f) => (
-                <button
-                  key={f}
-                  onClick={() => setFilter(f)}
+                <button key={f} onClick={() => setFilter(f)}
                   className={`pb-4 text-xs uppercase tracking-[0.25em] border-b-2 -mb-px transition-colors ${
                     filter === f ? "text-primary border-primary" : "text-muted-foreground border-transparent"
-                  }`}
-                >
+                  }`}>
                   {f} ({f === "all" ? counts.users : f === "influencer" ? counts.influencers : counts.clients})
                 </button>
               ))}
@@ -236,10 +254,12 @@ const AdminPanel = () => {
                         </td>
                         <td className="px-6 py-4">
                           {p.status !== "approved" && (
-                            <button onClick={() => updateProfileStatus(p.id, "approved")} className="text-[10px] uppercase tracking-[0.2em] text-green-400 hover:text-green-300 mr-4 transition-colors">Approve</button>
+                            <button onClick={() => updateProfileStatus(p.id, "approved")}
+                              className="text-[10px] uppercase tracking-[0.2em] text-green-400 hover:text-green-300 mr-4 transition-colors">Approve</button>
                           )}
                           {p.status !== "rejected" && (
-                            <button onClick={() => updateProfileStatus(p.id, "rejected")} className="text-[10px] uppercase tracking-[0.2em] text-red-400 hover:text-red-300 transition-colors">Reject</button>
+                            <button onClick={() => updateProfileStatus(p.id, "rejected")}
+                              className="text-[10px] uppercase tracking-[0.2em] text-red-400 hover:text-red-300 transition-colors">Reject</button>
                           )}
                         </td>
                       </tr>

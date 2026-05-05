@@ -64,6 +64,14 @@ const InfluencerDashboard = () => {
     setShowForm(true);
   };
 
+  const deleteTalent = async () => {
+    if (!user || !talent) return;
+    if (!confirm("Are you sure you want to delete your profile?")) return;
+    const { error } = await supabase.from("talent_profiles").delete().eq("user_id", user.id);
+    if (error) toast.error("Delete failed: " + error.message);
+    else { toast.success("Profile deleted."); setTalent(null); }
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
     setForm((f) => ({ ...f, [name]: type === "checkbox" ? (e.target as HTMLInputElement).checked : value }));
@@ -160,6 +168,7 @@ const InfluencerDashboard = () => {
           : talent.status === "rejected" ? "border-red-500/30 bg-red-500/5"
           : "border-yellow-500/30 bg-yellow-500/5"
         }`}>
+          {/* Status header */}
           <div className="flex items-start justify-between flex-wrap gap-4 mb-6">
             <div>
               <div className={lc}>Profile Status</div>
@@ -173,19 +182,19 @@ const InfluencerDashboard = () => {
                 {talent.status === "rejected" && "Your profile was rejected. Please update and resubmit."}
               </p>
             </div>
-            {(talent.status === "approved" || talent.status === "rejected") && (
+            <div className="flex gap-3">
               <button onClick={openForm}
-                className={`px-6 py-3 text-[11px] uppercase tracking-[0.2em] border transition-colors ${
-                  talent.status === "approved"
-                    ? "border-primary text-primary hover:bg-primary hover:text-primary-foreground"
-                    : "border-red-400 text-red-400 hover:bg-red-400/10"
-                }`}>
-                {talent.status === "approved" ? "Edit Profile" : "Resubmit Profile"}
+                className="px-6 py-3 text-[11px] uppercase tracking-[0.2em] border border-primary text-primary hover:bg-primary hover:text-primary-foreground transition-colors">
+                Edit
               </button>
-            )}
+              <button onClick={deleteTalent}
+                className="px-6 py-3 text-[11px] uppercase tracking-[0.2em] border border-red-400 text-red-400 hover:bg-red-400/10 transition-colors">
+                Delete
+              </button>
+            </div>
           </div>
 
-          {/* Profile preview */}
+          {/* Profile preview — all filled fields */}
           <div className="grid md:grid-cols-3 gap-6 border-t border-border pt-6">
             {talent.image_url && (
               <div className="md:col-span-1">
@@ -194,23 +203,26 @@ const InfluencerDashboard = () => {
             )}
             <div className={`${talent.image_url ? "md:col-span-2" : "md:col-span-3"} grid grid-cols-2 gap-4 text-sm`}>
               {[
-                ["Name", talent.name], ["Category", talent.category],
-                ["Followers", talent.followers], ["Engagement Rate", talent.engagement_rate],
-                ["Instagram", talent.instagram_id], ["Occupation", talent.occupation],
-                ["Skills", talent.skills], ["Experience", talent.experience],
-                ["Pricing", talent.pricing], ["Phone", talent.phone], ["Email", talent.email],
-              ].map(([label, value]) => value && (
+                ["Name", talent.name],
+                ["Category", talent.category],
+                ["Followers", talent.followers],
+                ["Engagement Rate", talent.engagement_rate],
+                ["Instagram", talent.instagram_id],
+                ["Occupation", talent.occupation],
+                ["Skills", talent.skills],
+                ["Experience", talent.experience],
+                ["Phone", talent.phone],
+                ["Email", talent.email],
+                ["Pricing", talent.request_quote ? "Request Quote" : talent.pricing],
+                ["Basic Rate", talent.basic_rate],
+                ["Premium Rate", talent.premium_rate],
+                ["Expert Rate", talent.expert_rate],
+              ].filter(([, v]) => v).map(([label, value]) => (
                 <div key={label as string}>
                   <div className="text-[10px] uppercase tracking-widest text-muted-foreground mb-1">{label}</div>
                   <div className="text-foreground">{value}</div>
                 </div>
               ))}
-              {talent.request_quote && (
-                <div>
-                  <div className="text-[10px] uppercase tracking-widest text-muted-foreground mb-1">Pricing</div>
-                  <div className="text-primary">Request Quote</div>
-                </div>
-              )}
             </div>
             {talent.bio && (
               <div className="md:col-span-3">
