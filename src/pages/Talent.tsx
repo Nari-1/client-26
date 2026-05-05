@@ -1,11 +1,31 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { talentCategories, talents } from "@/data/site";
+import { talentCategories, talents as staticTalents } from "@/data/site";
+import { supabase } from "@/lib/supabase";
+
+interface DBTalent {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  status: string;
+}
 
 const TalentPage = () => {
   const [active, setActive] = useState<string>("All");
-  const filtered = active === "All" ? talents : talents.filter((t) => t.category === active);
+  const [dbTalents, setDbTalents] = useState<DBTalent[]>([]);
+
+  useEffect(() => {
+    supabase
+      .from("profiles")
+      .select("*")
+      .eq("role", "influencer")
+      .eq("status", "approved")
+      .then(({ data }) => setDbTalents(data ?? []));
+  }, []);
+
+  const filtered = active === "All" ? staticTalents : staticTalents.filter((t) => t.category === active);
 
   return (
     <>
@@ -34,8 +54,8 @@ const TalentPage = () => {
         </div>
       </section>
 
-      {/* Grid */}
-      <section className="container-editorial pb-32">
+      {/* Static talent grid */}
+      <section className="container-editorial pb-16">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {filtered.map((t) => (
             <article key={t.id} className="bg-surface border border-border group flex flex-col">
@@ -60,9 +80,7 @@ const TalentPage = () => {
                     <div className="text-primary tabular-nums">{t.engagement}</div>
                   </div>
                 </div>
-                <p className="text-muted-foreground text-sm font-light leading-relaxed mb-4 flex-1">
-                  {t.bio}
-                </p>
+                <p className="text-muted-foreground text-sm font-light leading-relaxed mb-4 flex-1">{t.bio}</p>
                 <div className="text-xs text-muted-foreground mb-1 uppercase tracking-widest">Previous Work</div>
                 <div className="text-sm mb-5">{t.work}</div>
                 <div className="text-primary font-serif text-xl mb-5">{t.price}</div>
@@ -82,6 +100,22 @@ const TalentPage = () => {
           ))}
         </div>
       </section>
+
+      {/* Approved registered influencers from DB */}
+      {dbTalents.length > 0 && (
+        <section className="container-editorial pb-32">
+          <div className="text-[11px] uppercase tracking-[0.3em] text-primary mb-6">Registered Influencers</div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {dbTalents.map((t) => (
+              <article key={t.id} className="bg-surface border border-border p-6">
+                <div className="text-[10px] uppercase tracking-[0.25em] text-primary mb-2">Influencer</div>
+                <h3 className="font-serif text-2xl mb-2">{t.name}</h3>
+                <p className="text-muted-foreground text-sm">{t.email}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
     </>
   );
 };

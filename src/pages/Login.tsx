@@ -1,13 +1,44 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { useAuth } from "@/context/AuthContext";
 
 const LoginPage = () => {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [audience, setAudience] = useState<"influencer" | "client">("influencer");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const { login, register } = useAuth();
+  const navigate = useNavigate();
 
-  const onSubmit = (e: React.FormEvent) => {
+  const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    toast.success(mode === "login" ? "Logged in (demo)." : "Account created (demo).");
+    setLoading(true);
+
+    if (mode === "login") {
+      const error = await login(email, password);
+      if (error) {
+        toast.error(error);
+      } else {
+        toast.success("Welcome back!");
+        navigate("/");
+      }
+    } else {
+      const error = await register(email, password, name, audience);
+      if (error) {
+        toast.error(error);
+      } else {
+        toast.success(
+          audience === "influencer"
+            ? "Account created! Awaiting admin approval."
+            : "Account created! You can now log in."
+        );
+        setMode("login");
+      }
+    }
+    setLoading(false);
   };
 
   return (
@@ -74,26 +105,33 @@ const LoginPage = () => {
               <input
                 required
                 placeholder="Full name"
-                className="w-full bg-transparent border-b border-border py-4 focus:border-primary outline-none"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full bg-transparent border-b border-border py-4 focus:border-primary outline-none text-foreground"
               />
             )}
             <input
               required
               type="email"
               placeholder="Email"
-              className="w-full bg-transparent border-b border-border py-4 focus:border-primary outline-none"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full bg-transparent border-b border-border py-4 focus:border-primary outline-none text-foreground"
             />
             <input
               required
               type="password"
               placeholder="Password"
-              className="w-full bg-transparent border-b border-border py-4 focus:border-primary outline-none"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full bg-transparent border-b border-border py-4 focus:border-primary outline-none text-foreground"
             />
             <button
               type="submit"
-              className="w-full bg-primary text-primary-foreground py-5 text-xs uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors"
+              disabled={loading}
+              className="w-full bg-primary text-primary-foreground py-5 text-xs uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors disabled:opacity-50"
             >
-              {mode === "login" ? "Login" : "Register"}
+              {loading ? "Please wait..." : mode === "login" ? "Login" : "Register"}
             </button>
             <p className="text-xs text-muted-foreground text-center">
               {mode === "login" ? "New here?" : "Already have an account?"}{" "}
