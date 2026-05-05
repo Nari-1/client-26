@@ -15,6 +15,7 @@ import Payment from "./pages/Payment.tsx";
 import Contact from "./pages/Contact.tsx";
 import Founder from "./pages/Founder.tsx";
 import Achievements from "./pages/Achievements.tsx";
+import TalentProfile from "./pages/TalentProfile.tsx";
 import AdminLogin from "./pages/admin/AdminLogin.tsx";
 import AdminPanel from "./pages/admin/AdminPanel.tsx";
 import AdminLogs from "./pages/admin/AdminLogs.tsx";
@@ -23,6 +24,7 @@ import ClientDashboard from "./pages/client/Dashboard.tsx";
 import InfluencerLogin from "./pages/login/InfluencerLogin.tsx";
 import ClientLogin from "./pages/login/ClientLogin.tsx";
 import LoginLanding from "./pages/login/LoginLanding.tsx";
+import ResetPassword from "./pages/login/ResetPassword.tsx";
 
 const queryClient = new QueryClient();
 
@@ -41,11 +43,13 @@ const App = () => (
             <Route path="/login" element={<LoginLanding />} />
             <Route path="/login/influencer" element={<InfluencerLogin />} />
             <Route path="/login/client" element={<ClientLogin />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
 
             {/* Main site */}
             <Route element={<SiteLayout />}>
               <Route path="/" element={<Index />} />
               <Route path="/talent" element={<Talent />} />
+              <Route path="/talent/:id" element={<TalentProfile />} />
               <Route path="/portfolio" element={<Portfolio />} />
               <Route path="/case-study/:id" element={<CaseStudy />} />
               <Route path="/services" element={<Services />} />

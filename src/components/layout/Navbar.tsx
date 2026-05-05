@@ -33,6 +33,7 @@ export const Navbar = () => {
   };
 
   const dashboardLink = profile?.role === "influencer" ? "/influencer/dashboard" : "/client/dashboard";
+  const dashboardLabel = profile?.role === "influencer" ? "My Dashboard" : "My Dashboard";
 
   return (
     <header
@@ -64,12 +65,12 @@ export const Navbar = () => {
         <div className="hidden lg:flex items-center gap-6">
           {user ? (
             <>
-              <Link
-                to={dashboardLink}
+              <button
+                onClick={() => navigate(profile?.role === "influencer" ? "/influencer/dashboard" : "/client/dashboard")}
                 className="text-[11px] uppercase tracking-[0.25em] font-medium text-muted-foreground hover:text-foreground transition-colors"
               >
                 {profile?.name ?? "Dashboard"}
-              </Link>
+              </button>
               <button
                 onClick={handleLogout}
                 className="text-[11px] uppercase tracking-[0.25em] font-medium text-muted-foreground hover:text-primary transition-colors"
@@ -123,9 +124,12 @@ export const Navbar = () => {
             ))}
             {user ? (
               <>
-                <Link to={dashboardLink} className="text-sm uppercase tracking-[0.2em] py-2 text-muted-foreground">
+                <button
+                  onClick={() => navigate(profile?.role === "influencer" ? "/influencer/dashboard" : "/client/dashboard")}
+                  className="text-left text-sm uppercase tracking-[0.2em] py-2 text-muted-foreground hover:text-primary transition-colors"
+                >
                   {profile?.name ?? "Dashboard"}
-                </Link>
+                </button>
                 <button onClick={handleLogout} className="text-left text-sm uppercase tracking-[0.2em] py-2 text-muted-foreground">
                   Logout
                 </button>

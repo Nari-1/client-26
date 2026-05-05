@@ -46,14 +46,26 @@ const AdminPanel = () => {
 
   const fetchAll = async () => {
     logger.info("Fetching all data from Supabase");
+    logger.debug("Service key present", !!import.meta.env.VITE_SUPABASE_SERVICE_ROLE_KEY);
+    logger.debug("Supabase URL", import.meta.env.VITE_SUPABASE_URL);
+
     const [{ data: profileData, error: profileError }, { data: talentData, error: talentError }] = await Promise.all([
-      adminSupabase.from("profiles").select("*").order("created_at", { ascending: false }),
-      adminSupabase.from("talent_profiles").select("*").order("created_at", { ascending: false }),
+      adminSupabase.from("profiles").select("*"),
+      adminSupabase.from("talent_profiles").select("*"),
     ]);
-    if (profileError) logger.error("Profiles fetch error", profileError);
-    else logger.info("Profiles fetched", { count: profileData?.length ?? 0 });
-    if (talentError) logger.error("Talent profiles fetch error", talentError);
-    else logger.info("Talent profiles fetched", { count: talentData?.length ?? 0 });
+
+    if (profileError) {
+      logger.error("Profiles fetch error", { message: profileError.message, code: profileError.code });
+    } else {
+      logger.info("Profiles fetched", { count: profileData?.length ?? 0, data: profileData });
+    }
+
+    if (talentError) {
+      logger.error("Talent profiles fetch error", { message: talentError.message, code: talentError.code });
+    } else {
+      logger.info("Talent profiles fetched", { count: talentData?.length ?? 0, data: talentData });
+    }
+
     setProfiles(profileData ?? []);
     setTalents(talentData ?? []);
     setLoading(false);
@@ -96,6 +108,7 @@ const AdminPanel = () => {
           <h1 className="font-serif text-2xl">GoldenMaxMedia</h1>
         </div>
         <div className="flex gap-4">
+          <button onClick={fetchAll} className="text-xs uppercase tracking-[0.2em] text-primary hover:text-white transition-colors">Refresh</button>
           <button onClick={() => navigate("/admin/logs")} className="text-xs uppercase tracking-[0.2em] text-muted-foreground hover:text-primary transition-colors">Logs</button>
           <button onClick={logout} className="text-xs uppercase tracking-[0.2em] text-muted-foreground hover:text-primary transition-colors">Logout</button>
         </div>

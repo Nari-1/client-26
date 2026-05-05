@@ -15,7 +15,7 @@ interface AuthContextType {
   session: Session | null;
   profile: Profile | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<string | null>;
+  login: (email: string, password: string, expectedRole?: "influencer" | "client") => Promise<string | null>;
   register: (email: string, password: string, name: string, role: "influencer" | "client") => Promise<string | null>;
   logout: () => Promise<void>;
 }
@@ -51,22 +51,56 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  const login = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return error ? error.message : null;
+  const login = async (email: string, password: string, expectedRole?: "influencer" | "client") => {
+    const { error, data } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+      if (error.message.toLowerCase().includes("email not confirmed")) {
+        return "Please confirm your email before logging in. Check your inbox.";
+      }
+      return "Invalid credentials. Please check your email and password.";
+    }
+    const user = data.user;
+    if (user) {
+      const { data: prof } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+      // if profile missing, create it from auth metadata
+      if (!prof) {
+        const meta = user.user_metadata;
+        if (meta?.role && meta?.name) {
+          await supabase.from("profiles").insert({
+            id: user.id,
+            email: user.email,
+            name: meta.name,
+            role: meta.role,
+            status: meta.role === "influencer" ? "pending" : "approved",
+          });
+          await fetchProfile(user.id);
+          return null;
+        }
+        await supabase.auth.signOut();
+        return "Profile not found. Please register again.";
+      }
+      if (expectedRole && prof.role !== expectedRole) {
+        await supabase.auth.signOut();
+        return `This email is registered as a ${prof.role}. Please use the ${prof.role} login page.`;
+      }
+      await fetchProfile(user.id);
+    }
+    return null;
   };
 
   const register = async (email: string, password: string, name: string, role: "influencer" | "client") => {
-    const { data, error } = await supabase.auth.signUp({ email, password });
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { data: { name, role } },
+    });
     if (error) return error.message;
-    if (data.user) {
-      await supabase.from("profiles").insert({
-        id: data.user.id,
-        email,
-        name,
-        role,
-        status: role === "influencer" ? "pending" : "approved",
-      });
+    if (data.user && data.user.identities?.length === 0) {
+      return "This email is already registered. Please login instead.";
+    }
+    // profile is created automatically by DB trigger
+    if (data.session) {
+      await fetchProfile(data.user!.id);
     }
     return null;
   };
