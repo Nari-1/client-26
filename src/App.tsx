@@ -27,6 +27,8 @@ import LoginLanding from "./pages/login/LoginLanding.tsx";
 import ResetPassword from "./pages/login/ResetPassword.tsx";
 
 import SubscriptionPage from "./pages/Subscription.tsx";
+import ClientDetails from "./pages/client/ClientDetails.tsx";
+
 
 const queryClient = new QueryClient();
 
@@ -55,14 +57,16 @@ const App = () => (
               <Route path="/portfolio" element={<Portfolio />} />
               <Route path="/case-study/:id" element={<CaseStudy />} />
               <Route path="/services" element={<Services />} />
-              <Route path="/payment" element={<Payment />} />
+              <Route path="/payment/:talentId" element={<Payment />} />
               <Route path="/contact" element={<Contact />} />
               <Route path="/founder" element={<Founder />} />
               <Route path="/achievements" element={<Achievements />} />
               <Route path="/subscription" element={<SubscriptionPage />} />
               <Route path="/influencer/dashboard" element={<InfluencerDashboard />} />
+              <Route path="/client/details" element={<ClientDetails />} />
               <Route path="/client/dashboard" element={<ClientDashboard />} />
               <Route path="*" element={<NotFound />} />
+
             </Route>
           </Routes>
         </BrowserRouter>

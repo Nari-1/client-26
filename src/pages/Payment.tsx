@@ -1,24 +1,105 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Lock } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
+import { paymentLog } from "../log/paymentLog";
+import { supabase } from "@/lib/supabase";
+
 
 const PaymentPage = () => {
-  const [method, setMethod] = useState("upi");
-  const { user } = useAuth();
-  const navigate = useNavigate();
 
-  const handlePay = (e: React.FormEvent) => {
+  const [method, setMethod] = useState("upi");
+  const { user, profile, loading: authLoading, isSubscriptionActive } = useAuth();
+  const navigate = useNavigate();
+  const [talent, setTalent] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const { talentId } = useParams();
+  const basePrice = talent?.basic_rate || 0;
+const gst = Math.round(basePrice * 0.18);
+const total = basePrice + gst;
+  
+
+  const isInfluencer = profile?.role === "influencer";
+  useEffect(() => {
+  if (!talentId) return;
+
+  const fetchTalent = async () => {
+    const { data, error } = await supabase
+      .from("talent_profiles")
+      .select("*")
+      .eq("id", talentId)
+      .single();
+
+    if (error) {
+      console.error("Talent fetch error:", error.message);
+      return;
+    }
+
+    setTalent(data);
+    setLoading(false);
+  };
+
+  fetchTalent();
+}, [talentId]);
+
+  useEffect(() => {
+    paymentLog.debug("PaymentPage guard", { authLoading, userId: user?.id, isSubscriptionActive, isInfluencer });
+    if (authLoading) return;
+    if (!user) { paymentLog.warn("PaymentPage: no user — redirecting to login"); navigate("/login/client", { replace: true }); return; }
+    if (!isSubscriptionActive && !isInfluencer) { paymentLog.warn("PaymentPage: not subscribed — redirecting to subscription"); navigate("/subscription", { replace: true }); return; }
+    paymentLog.info("PaymentPage: access granted", { userId: user.id });
+  }, [authLoading, user, isSubscriptionActive, isInfluencer, navigate]);
+
+  const handlePay = async (e: React.FormEvent) => {
     e.preventDefault();
+    paymentLog.info("handlePay: submitted", { userId: user?.id, isSubscriptionActive });
+
     if (!user) {
       toast.error("Please login to complete your booking.");
       navigate("/login/client");
       return;
     }
-    toast.success("Booking confirmed (demo). Our team will reach out shortly.");
+
+    if (!isSubscriptionActive && !isInfluencer) {
+      toast.error("Please subscribe to book talent.");
+      navigate("/subscription");
+      return;
+    }
+
+    // TODO: replace these placeholders with real values from the selected talent.
+    // If you navigate to /payment from a talent card, you should pass talent_user_id
+    // (or talent_profile_id) via route state or URL params.
+    const clientUserId = user.id;
+
+    const talentUserId = talentId;
+
+    if (!talentUserId) {
+      toast.error("Select a talent before checkout.");
+      return;
+    }
+
+    const { error } = await supabase.from("booking_requets").insert({
+      client_user_id: clientUserId,
+      talent_user_id: talent.user_id,
+      status: "pending",
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    });
+
+    if (error) {
+      paymentLog.error("handlePay: booking_requets insert failed", error.message);
+      toast.error("Booking failed: " + error.message);
+      return;
+    }
+
+    paymentLog.info("handlePay: booking request created (pending)");
+    toast.success("Booking request sent! Status: pending.");
+    navigate("/client/dashboard");
   };
+
+
 
   return (
     <>
@@ -28,21 +109,7 @@ const PaymentPage = () => {
         description="Complete your booking securely with our trusted payment system."
       />
 
-      {!user ? (
-        <section className="container-editorial pb-32 text-center">
-          <p className="text-muted-foreground mb-6 text-lg">You need to be logged in to complete a booking.</p>
-          <div className="flex gap-4 justify-center">
-            <button onClick={() => navigate("/login/client")}
-              className="bg-primary text-primary-foreground px-10 py-4 text-xs uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors">
-              Login as Client
-            </button>
-            <button onClick={() => navigate("/login/influencer")}
-              className="border border-border text-muted-foreground px-10 py-4 text-xs uppercase tracking-[0.2em] hover:border-primary hover:text-primary transition-colors">
-              Login as Influencer
-            </button>
-          </div>
-        </section>
-      ) : (
+      {(authLoading || !user || (!isSubscriptionActive && !isInfluencer)) ? null : (
         <section className="container-editorial pb-32">
         <form onSubmit={handlePay} className="grid md:grid-cols-12 gap-10">
           {/* Order Summary */}
@@ -55,7 +122,7 @@ const PaymentPage = () => {
               </div>
               <div className="flex justify-between border-b border-border pb-4">
                 <span className="text-muted-foreground">Influencer</span>
-                <span>Ishita Rao</span>
+                <span>{talent?.name || "Talent"}</span>
               </div>
               <div className="flex justify-between border-b border-border pb-4">
                 <span className="text-muted-foreground">Package</span>
@@ -63,15 +130,15 @@ const PaymentPage = () => {
               </div>
               <div className="flex justify-between border-b border-border pb-4">
                 <span className="text-muted-foreground">Subtotal</span>
-                <span className="tabular-nums">₹1,20,000</span>
+                <span className="tabular-nums">₹{basePrice}</span>
               </div>
               <div className="flex justify-between border-b border-border pb-4">
                 <span className="text-muted-foreground">GST (18%)</span>
-                <span className="tabular-nums">₹21,600</span>
+                <span className="tabular-nums">₹{gst}</span>
               </div>
               <div className="flex justify-between pt-2">
                 <span className="font-serif text-xl">Total</span>
-                <span className="font-serif text-2xl text-primary tabular-nums">₹1,41,600</span>
+                <span className="font-serif text-2xl text-primary tabular-nums"> ₹{total}</span>
               </div>
             </div>
           </aside>

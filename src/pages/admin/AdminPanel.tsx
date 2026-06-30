@@ -41,13 +41,31 @@ interface TalentProfile {
   status: string;
 }
 
+interface BookingRequest {
+  id: string;
+  status: string;
+  created_at: string;
+
+  client_name: string;
+  client_email: string;
+
+  talent_name: string;
+  talent_email: string;
+
+  talent_profile_name: string;
+  category: string;
+}
+
 const AdminPanel = () => {
+  const [bookings, setBookings] = useState<BookingRequest[]>([]);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [talents, setTalents] = useState<TalentProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<"users" | "talents">("talents");
   const [filter, setFilter] = useState<"all" | "influencer" | "client">("all");
   const navigate = useNavigate();
+  
+  
 
   useEffect(() => {
     if (!sessionStorage.getItem("admin_auth")) {
@@ -111,6 +129,7 @@ const AdminPanel = () => {
     pendingTalents: talents.filter((t) => t.status === "pending").length,
     approvedTalents: talents.filter((t) => t.status === "approved").length,
   };
+  
 
   return (
     <div className="min-h-screen bg-background text-foreground">

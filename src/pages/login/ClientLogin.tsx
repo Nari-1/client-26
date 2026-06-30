@@ -13,7 +13,18 @@ const ClientLogin = () => {
     setLoading(true);
     const error = await login(email, password, "client");
     if (error) toast.error(error);
-    else { toast.success("Welcome back!"); navigate("/client/dashboard"); }
+    else {
+      toast.success("Welcome back!");
+      // After login, send client to details if they haven't completed them yet.
+      const detailsUrl = "/client/details";
+      const dashUrl = "/client/dashboard";
+
+      // Send client to details step. The ClientDetails page will redirect to dashboard
+      // if the details are already completed.
+      navigate(detailsUrl);
+
+    }
+
     setLoading(false);
   };
 

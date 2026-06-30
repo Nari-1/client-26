@@ -1,16 +1,25 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Lock, Check } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
+import { subscriptionLog } from "../log/subscriptionLog";
 
 const SubscriptionPage = () => {
   const [method, setMethod] = useState("upi");
   const [processing, setProcessing] = useState(false);
-  const { user, profile, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile, isSubscriptionActive } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    subscriptionLog.debug("SubscriptionPage render", { userId: user?.id, isSubscriptionActive });
+    if (isSubscriptionActive) {
+      subscriptionLog.info("SubscriptionPage: already subscribed — redirecting to talent");
+      navigate("/talent", { replace: true });
+    }
+  }, [isSubscriptionActive, navigate]);
 
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -20,29 +29,36 @@ const SubscriptionPage = () => {
       return;
     }
 
+    subscriptionLog.info("handleSubscribe: starting payment", { userId: user.id });
     setProcessing(true);
 
-    // Simulate payment processing
     await new Promise((resolve) => setTimeout(resolve, 2000));
 
-    // Update subscription status
+    const now = new Date();
     const expiresAt = new Date();
-    expiresAt.setMonth(expiresAt.getMonth() + 1); // 1 month subscription
+    expiresAt.setMonth(expiresAt.getMonth() + 1);
+    subscriptionLog.debug("handleSubscribe: inserting subscription", { userId: user.id, expiresAt: expiresAt.toISOString() });
 
-    const { error } = await supabase.from("profiles").update({
-      subscription_status: "active",
-      subscription_plan: "basic",
-      subscription_expires_at: expiresAt.toISOString(),
-    }).eq("id", user.id);
+    // Upsert into subscriptions table keyed by user_id
+    const { error } = await supabase.from("subscriptions").upsert({
+      user_id: user.id,
+      status: "active",
+      plan: "basic",
+      started_at: now.toISOString(),
+      expires_at: expiresAt.toISOString(),
+    }, { onConflict: "user_id" });
 
     if (error) {
+      subscriptionLog.error("handleSubscribe: DB upsert failed", error.message);
       toast.error("Subscription failed: " + error.message);
       setProcessing(false);
       return;
     }
 
+    subscriptionLog.info("handleSubscribe: subscription saved, refreshing profile");
     toast.success("Subscription activated! You now have full access.");
     await refreshProfile();
+    subscriptionLog.info("handleSubscribe: done, navigating to talent");
     setProcessing(false);
     navigate("/talent");
   };
@@ -66,7 +82,7 @@ const SubscriptionPage = () => {
     );
   }
 
-  if (profile?.subscription_status === "active") {
+  if (isSubscriptionActive) {
     return (
       <>
         <PageHeader
@@ -102,7 +118,7 @@ const SubscriptionPage = () => {
           {/* Plan Details */}
           <aside className="md:col-span-5 bg-surface border border-border p-8 h-fit">
             <div className="eyebrow mb-6">Basic Plan</div>
-            <div className="font-serif text-5xl text-primary mb-2">₹300</div>
+            <div className="font-serif text-5xl text-primary mb-2">₹1</div>
             <div className="text-muted-foreground text-sm mb-8">per month</div>
 
             <div className="space-y-4 mb-8">
@@ -123,15 +139,15 @@ const SubscriptionPage = () => {
             <div className="border-t border-border pt-6">
               <div className="flex justify-between text-sm mb-2">
                 <span className="text-muted-foreground">Subtotal</span>
-                <span className="tabular-nums">₹300</span>
+                <span className="tabular-nums">₹1</span>
               </div>
               <div className="flex justify-between text-sm mb-4">
                 <span className="text-muted-foreground">GST (18%)</span>
-                <span className="tabular-nums">₹54</span>
+                <span className="tabular-nums">₹0.18</span>
               </div>
               <div className="flex justify-between pt-4 border-t border-border">
                 <span className="font-serif text-xl">Total</span>
-                <span className="font-serif text-2xl text-primary tabular-nums">₹354</span>
+                <span className="font-serif text-2xl text-primary tabular-nums">₹1.18</span>
               </div>
             </div>
           </aside>
@@ -166,12 +182,14 @@ const SubscriptionPage = () => {
               {method === "upi" && (
                 <div>
                   <label className="text-[11px] uppercase tracking-[0.25em] text-muted-foreground mb-2 block">
-                    UPI ID
+                    Pay to UPI ID
                   </label>
-                  <input
-                    className="w-full bg-surface border border-border px-4 py-4 text-foreground focus:border-primary outline-none"
-                    placeholder="yourname@bank"
-                  />
+                  <div className="w-full bg-surface border border-primary px-4 py-4 text-primary font-mono text-sm select-all">
+                    putinarendra37@oksbi
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-2">
+                    Open any UPI app (GPay, PhonePe, Paytm) and pay ₹1 to the above UPI ID, then click Subscribe Now.
+                  </p>
                 </div>
               )}
 

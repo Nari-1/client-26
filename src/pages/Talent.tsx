@@ -4,6 +4,8 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { talentCategories, talents as staticTalents } from "@/data/site";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
+import { Lock } from "lucide-react";
+import { talentLog } from "../log/talentLog";
 
 interface DBTalent {
   id: string;
@@ -25,12 +27,13 @@ interface DBTalent {
 const TalentPage = () => {
   const [active, setActive] = useState<string>("All");
   const [dbTalents, setDbTalents] = useState<DBTalent[]>([]);
-  const { user, profile } = useAuth();
+  const { user, profile, loading: authLoading, isSubscriptionActive } = useAuth();
   const navigate = useNavigate();
 
   const isInfluencer = profile?.role === "influencer";
   const isClient = profile?.role === "client";
-  const isSubscribed = profile?.subscription_status === "active";
+  const canAccess = !authLoading && (isSubscriptionActive || isInfluencer);
+  talentLog.debug("TalentPage render", { authLoading, userId: user?.id, isSubscriptionActive, isInfluencer, canAccess });
 
   useEffect(() => {
     supabase.from("talent_profiles").select("*").eq("status", "approved")
@@ -46,15 +49,29 @@ const TalentPage = () => {
   const filteredDb = active === "All" ? visibleDbTalents : visibleDbTalents.filter((t) => t.category === active);
 
   const handleViewProfile = (id: string) => {
-    if (!user) { navigate("/login/client"); return; }
-    if (!isSubscribed && !isInfluencer) { navigate("/subscription"); return; }
+    talentLog.info("handleViewProfile clicked", { id, userId: user?.id, canAccess });
+    if (!user) { talentLog.warn("handleViewProfile: no user"); navigate("/login/client"); return; }
+    if (!canAccess) { talentLog.warn("handleViewProfile: not subscribed"); navigate("/subscription"); return; }
+    talentLog.info("handleViewProfile: navigating to profile", { id });
     navigate(`/talent/${id}`);
   };
 
-  const handleBookNow = () => {
-    if (!user) { navigate("/login/client"); return; }
-    if (!isSubscribed && !isInfluencer) { navigate("/subscription"); return; }
-    navigate("/payment");
+  const handleBookNow = (talentProfileUserId: string) => {
+    talentLog.info("handleBookNow clicked", { userId: user?.id, canAccess, talentProfileUserId });
+    alert("1");
+    if (!user) {
+      talentLog.warn("handleBookNow: no user");
+      navigate("/login/client");
+      return;
+    }
+    if (!canAccess) {
+      talentLog.warn("handleBookNow: not subscribed");
+      navigate("/subscription");
+      return;
+    }
+    
+    // booking_requets.talent_user_id references profiles.id
+     navigate(`/payment/${talentProfileUserId}`);
   };
 
   return (
@@ -69,6 +86,25 @@ const TalentPage = () => {
         <section className="container-editorial pb-8">
           <div className="bg-surface border border-border p-5 text-center">
             <p className="text-muted-foreground text-sm">You can only view your own profile on this page.</p>
+          </div>
+        </section>
+      )}
+
+      {/* Subscribe banner — only show after auth is resolved and user is unsubscribed client */}
+      {!authLoading && user && isClient && !isSubscriptionActive && (
+        <section className="container-editorial pb-8">
+          <div className="bg-yellow-500/5 border border-yellow-500/30 p-5 flex items-center justify-between flex-wrap gap-4">
+            <div className="flex items-center gap-3">
+              <Lock className="size-5 text-yellow-400 flex-shrink-0" />
+              <p className="text-sm text-muted-foreground">
+                Subscribe to view full profiles and book talent.
+              </p>
+            </div>
+            <button
+              onClick={() => navigate("/subscription")}
+              className="px-6 py-2 text-[11px] uppercase tracking-[0.2em] bg-primary text-primary-foreground hover:bg-white transition-colors">
+              Subscribe — ₹1
+            </button>
           </div>
         </section>
       )}
@@ -116,11 +152,13 @@ const TalentPage = () => {
                 <div className="text-primary font-serif text-xl mb-5">{t.price}</div>
                 <div className="grid grid-cols-2 gap-2 mt-auto">
                   <button onClick={() => handleViewProfile(t.id)}
-                    className="border border-border py-3 text-[11px] uppercase tracking-[0.2em] hover:border-primary hover:text-primary transition-colors">
+                    className="border border-border py-3 text-[11px] uppercase tracking-[0.2em] hover:border-primary hover:text-primary transition-colors flex items-center justify-center gap-1.5">
+                    {!authLoading && !canAccess && <Lock className="size-3" />}
                     View Profile
                   </button>
-                  <button onClick={handleBookNow}
-                    className="bg-primary text-primary-foreground py-3 text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors">
+                    <button onClick={() => handleBookNow(t.id)}
+                      className="bg-primary text-primary-foreground py-3 text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors flex items-center justify-center gap-1.5">
+                    {!authLoading && !canAccess && <Lock className="size-3" />}
                     Book Now
                   </button>
                 </div>
@@ -170,11 +208,13 @@ const TalentPage = () => {
                 ) : (
                   <div className="grid grid-cols-2 gap-2 mt-auto">
                     <button onClick={() => handleViewProfile(t.id)}
-                      className="border border-border py-3 text-[11px] uppercase tracking-[0.2em] hover:border-primary hover:text-primary transition-colors text-center">
+                      className="border border-border py-3 text-[11px] uppercase tracking-[0.2em] hover:border-primary hover:text-primary transition-colors text-center flex items-center justify-center gap-1.5">
+                      {!authLoading && !canAccess && <Lock className="size-3" />}
                       View Profile
                     </button>
-                    <button onClick={handleBookNow}
-                      className="bg-primary text-primary-foreground py-3 text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors text-center">
+                    <button onClick={() => handleBookNow(t.id)}
+                      className="bg-primary text-primary-foreground py-3 text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors text-center flex items-center justify-center gap-1.5">
+                      {!authLoading && !canAccess && <Lock className="size-3" />}
                       Book Now
                     </button>
                   </div>

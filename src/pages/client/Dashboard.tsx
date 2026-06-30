@@ -1,19 +1,81 @@
-import { useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
-import { Check, Lock } from "lucide-react";
+import { Check, Lock, Building2, Mail, Phone, MapPin, Globe } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+
+type ClientProfile = {
+  user_id: string;
+  company_name: string;
+  contact_person: string | null;
+  email: string | null;
+  phone: string | null;
+  website: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  postal_code: string | null;
+  logo_url: string | null;
+  industry: string | null;
+  description: string | null;
+  is_active: boolean | null;
+};
 
 const ClientDashboard = () => {
-  const { user, profile, logout, loading } = useAuth();
+  const { user, profile, logout, loading, refreshProfile, isSubscriptionActive } = useAuth();
   const navigate = useNavigate();
-  const isSubscribed = profile?.subscription_status === "active";
+  const isSubscribed = isSubscriptionActive;
+
+  const [clientProfile, setClientProfile] = useState<ClientProfile | null>(null);
+  const [fetchingClientProfile, setFetchingClientProfile] = useState(false);
+
+
 
   useEffect(() => {
     if (!loading && !user) navigate("/login/client");
     if (!loading && user && profile && profile.role !== "client") navigate("/influencer/dashboard");
-  }, [user, profile, loading]);
+  }, [user, profile, loading, navigate]);
+
+  useEffect(() => {
+    const load = async () => {
+      if (!user) return;
+      setFetchingClientProfile(true);
+      const { data, error } = await supabase
+        .from("client_profiles")
+        .select("*")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (error) {
+        // Keep dashboard usable even if fetch fails.
+        setClientProfile(null);
+        setFetchingClientProfile(false);
+        return;
+      }
+
+      setClientProfile((data as ClientProfile) ?? null);
+      setFetchingClientProfile(false);
+    };
+
+    if (user) load();
+  }, [user]);
+
+  const hasCompany = useMemo(
+    () => Boolean(clientProfile?.company_name && clientProfile.company_name.trim().length > 0),
+    [clientProfile]
+  );
+
+
+  useEffect(() => {
+    if (loading || fetchingClientProfile) return;
+    if (user && profile?.role === "client" && !hasCompany) {
+      navigate("/client/details");
+    }
+  }, [user, profile, loading, fetchingClientProfile, hasCompany, navigate]);
 
   if (loading) return null;
+
 
   return (
     <section className="container-editorial pt-16 pb-32">
@@ -52,10 +114,91 @@ const ClientDashboard = () => {
           {!isSubscribed && (
             <button onClick={() => navigate("/subscription")}
               className="px-8 py-3 text-[11px] uppercase tracking-[0.2em] bg-primary text-primary-foreground hover:bg-white transition-colors">
-              Upgrade — ₹300
+              Upgrade — ₹1
             </button>
           )}
         </div>
+      </div>
+
+      {/* Saved client details */}
+      <div className="border border-border bg-surface p-6 mb-10 max-w-3xl">
+        <div className="flex items-start justify-between gap-4 flex-wrap">
+          <div>
+            <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-2">
+              Your Client Details
+            </div>
+            <div className="font-serif text-2xl">
+              {clientProfile?.company_name}
+            </div>
+            <div className="text-sm text-muted-foreground mt-2">
+              {clientProfile?.industry ? clientProfile.industry : "—"}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate("/client/details")}
+            className="px-6 py-3 text-[11px] uppercase tracking-[0.2em] border border-border text-muted-foreground hover:text-primary hover:border-primary transition-colors"
+          >
+            Edit details
+          </button>
+        </div>
+
+        <div className="mt-6 grid md:grid-cols-2 gap-6 text-sm">
+          <div className="flex gap-3 items-start">
+            <Building2 className="size-4 text-primary mt-1" />
+            <div>
+              <div className="text-muted-foreground text-[10px] uppercase tracking-[0.2em]">Contact person</div>
+              <div>{clientProfile?.contact_person ?? "—"}</div>
+            </div>
+          </div>
+          <div className="flex gap-3 items-start">
+            <Mail className="size-4 text-primary mt-1" />
+            <div>
+              <div className="text-muted-foreground text-[10px] uppercase tracking-[0.2em]">Email</div>
+              <div>{clientProfile?.email ?? "—"}</div>
+            </div>
+          </div>
+          <div className="flex gap-3 items-start">
+            <Phone className="size-4 text-primary mt-1" />
+            <div>
+              <div className="text-muted-foreground text-[10px] uppercase tracking-[0.2em]">Phone</div>
+              <div>{clientProfile?.phone ?? "—"}</div>
+            </div>
+          </div>
+          <div className="flex gap-3 items-start">
+            <MapPin className="size-4 text-primary mt-1" />
+            <div>
+              <div className="text-muted-foreground text-[10px] uppercase tracking-[0.2em]">Location</div>
+              <div>
+                {[clientProfile?.city, clientProfile?.state, clientProfile?.country]
+                  .filter(Boolean)
+                  .join(", ") || "—"}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {clientProfile?.description && (
+          <div className="mt-6">
+            <div className="text-muted-foreground text-[10px] uppercase tracking-[0.2em]">About</div>
+            <p className="text-sm mt-2 leading-relaxed">{clientProfile.description}</p>
+          </div>
+        )}
+
+        {clientProfile?.website && (
+          <div className="mt-4">
+            <div className="text-muted-foreground text-[10px] uppercase tracking-[0.2em]">Website</div>
+            <a
+              className="text-sm text-primary hover:underline inline-flex items-center gap-2"
+              href={clientProfile.website}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Globe className="size-4" />
+              {clientProfile.website}
+            </a>
+          </div>
+        )}
       </div>
 
       <div className="mb-10">
@@ -64,6 +207,7 @@ const ClientDashboard = () => {
       </div>
 
       <div className="grid md:grid-cols-2 gap-6 max-w-3xl">
+
         {/* Hire Talent */}
         <Link
           to="/talent"
