@@ -92,49 +92,80 @@ export const Navbar = () => {
                     <div className="text-xs text-muted-foreground truncate">{user.email}</div>
                   </div>
                   <div className="py-1">
-                    <div className="px-4 py-2">
-                      <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Your account</div>
-                      <div className="text-sm font-medium text-foreground truncate">{profile?.name}</div>
-                      <div className="text-xs text-muted-foreground truncate">{user.email}</div>
-                    </div>
+                    
 
-                    <button
-                      onClick={() => { setDropdown(false); navigate("/client/details"); }}
-                      className="w-full text-left px-4 py-3 text-[11px] uppercase tracking-[0.2em] text-foreground hover:text-primary hover:bg-background transition-colors flex items-center gap-2"
-                    >
-                      <User className="size-3" />
-                      Your details
-                    </button>
+                   {role === "client" && (
+  <button
+    onClick={() => {
+      setDropdown(false);
+      navigate("/client/details");
+    }}
+    className="w-full text-left px-4 py-3 text-[11px] uppercase tracking-[0.2em] text-foreground hover:text-primary hover:bg-background transition-colors flex items-center gap-2"
+  >
+    <User className="size-3" />
+    Your Details
+  </button>
+)}
 
-                    <div className="px-4 pt-1 pb-2">
-                      <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-2">Your hired talents</div>
-                      <div className="grid gap-1">
-                        <button
-                          onClick={() => { setDropdown(false); navigate("/client/dashboard"); }}
-                          className="w-full text-left px-3 py-2 text-[11px] uppercase tracking-[0.2em] text-foreground hover:text-primary hover:bg-background transition-colors"
-                        >
-                          Active
-                        </button>
-                        <button
-                          onClick={() => { setDropdown(false); navigate("/client/dashboard"); }}
-                          className="w-full text-left px-3 py-2 text-[11px] uppercase tracking-[0.2em] text-foreground hover:text-primary hover:bg-background transition-colors"
-                        >
-                          Confirmed
-                        </button>
-                        <button
-                          onClick={() => { setDropdown(false); navigate("/client/dashboard"); }}
-                          className="w-full text-left px-3 py-2 text-[11px] uppercase tracking-[0.2em] text-foreground hover:text-primary hover:bg-background transition-colors"
-                        >
-                          Not approved
-                        </button>
-                        <button
-                          onClick={() => { setDropdown(false); navigate(dashboardLink); }}
-                          className="w-full text-left px-3 py-2 text-[11px] uppercase tracking-[0.2em] text-foreground hover:text-primary hover:bg-background transition-colors"
-                        >
-                          Dashboard
-                        </button>
-                      </div>
-                    </div>
+                    {role === "client" ? (
+  <div className="px-4 pt-1 pb-2">
+    <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-2">
+      Your hired talents
+    </div>
+
+    <div className="grid gap-1">
+      <button
+        onClick={() => {
+          setDropdown(false);
+          navigate("/client/dashboard?status=active");
+        }}
+        className="w-full text-left px-3 py-2 text-[11px] uppercase tracking-[0.2em] text-foreground hover:text-primary hover:bg-background transition-colors"
+      >
+        Active
+      </button>
+
+      <button
+        onClick={() => {
+          setDropdown(false);
+          navigate("/client/dashboard?status=confirmed");
+        }}
+        className="w-full text-left px-3 py-2 text-[11px] uppercase tracking-[0.2em] text-foreground hover:text-primary hover:bg-background transition-colors"
+      >
+        Confirmed
+      </button>
+
+      <button
+        onClick={() => {
+          setDropdown(false);
+          navigate("/client/dashboard?status=not-approved");
+        }}
+        className="w-full text-left px-3 py-2 text-[11px] uppercase tracking-[0.2em] text-foreground hover:text-primary hover:bg-background transition-colors"
+      >
+        Not approved
+      </button>
+
+      <button
+        onClick={() => {
+          setDropdown(false);
+          navigate(dashboardLink);
+        }}
+        className="w-full text-left px-3 py-2 text-[11px] uppercase tracking-[0.2em] text-foreground hover:text-primary hover:bg-background transition-colors"
+      >
+        Dashboard
+      </button>
+    </div>
+  </div>
+) : (
+  <button
+    onClick={() => {
+      setDropdown(false);
+      navigate(dashboardLink);
+    }}
+    className="w-full text-left px-4 py-3 text-[11px] uppercase tracking-[0.2em] text-foreground hover:text-primary hover:bg-background transition-colors"
+  >
+    Dashboard
+  </button>
+)}
 
                     <button
                       onClick={handleLogout}

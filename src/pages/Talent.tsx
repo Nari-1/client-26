@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { talentCategories, talents as staticTalents } from "@/data/site";
+
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
 import { Lock } from "lucide-react";
@@ -39,13 +39,27 @@ const TalentPage = () => {
     supabase.from("talent_profiles").select("*").eq("status", "approved")
       .then(({ data }) => setDbTalents(data ?? []));
   }, []);
+  useEffect(() => {
+  const fetchCategories = async () => {
+    const { data } = await supabase
+      .from("talent_profiles")
+      .select("category");
+
+    const unique = Array.from(
+      new Set(data?.map((t) => t.category).filter(Boolean))
+    );
+
+    setCategories(["All", ...unique]);
+  };
+
+  fetchCategories();
+}, []);
 
   const visibleDbTalents = isInfluencer
     ? dbTalents.filter((t) => t.user_id === user?.id)
     : dbTalents;
 
-  const visibleStatic = isInfluencer ? [] : staticTalents;
-  const filtered = active === "All" ? visibleStatic : visibleStatic.filter((t) => t.category === active);
+  
   const filteredDb = active === "All" ? visibleDbTalents : visibleDbTalents.filter((t) => t.category === active);
 
   const handleViewProfile = (id: string) => {
@@ -55,7 +69,7 @@ const TalentPage = () => {
     talentLog.info("handleViewProfile: navigating to profile", { id });
     navigate(`/talent/${id}`);
   };
-
+const [categories, setCategories] = useState<string[]>(["All"]);
   const handleBookNow = (talentProfileUserId: string) => {
     talentLog.info("handleBookNow clicked", { userId: user?.id, canAccess, talentProfileUserId });
     alert("1");
@@ -111,60 +125,28 @@ const TalentPage = () => {
 
       {/* Categories */}
       <section className="container-editorial pb-12">
-        <div className="flex flex-wrap gap-2 justify-center">
-          {["All", ...talentCategories].map((c) => (
-            <button key={c} onClick={() => setActive(c)}
-              className={`px-5 py-3 text-[11px] uppercase tracking-[0.2em] border transition-colors duration-300 ${
-                active === c
-                  ? "bg-primary text-primary-foreground border-primary"
-                  : "border-border text-muted-foreground hover:border-primary hover:text-primary"
-              }`}>
-              {c}
-            </button>
-          ))}
-        </div>
-      </section>
+  <div className="flex flex-wrap gap-2 justify-center">
+    {categories.map((c) => (
+      <button
+        key={c}
+        onClick={() => setActive(c)}
+        className={`px-5 py-3 text-[11px] uppercase tracking-[0.2em] border transition-colors duration-300 ${
+          active === c
+            ? "bg-primary text-primary-foreground border-primary"
+            : "border-border text-muted-foreground hover:border-primary hover:text-primary"
+        }`}
+      >
+        {c}
+      </button>
+    ))}
+  </div>
+</section>
 
       <section className="container-editorial pb-32">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
 
           {/* Static talents */}
-          {filtered.map((t) => (
-            <article key={t.id} className="bg-surface border border-border group flex flex-col">
-              <div className="aspect-[4/5] overflow-hidden bg-background">
-                <img src={t.image} alt={t.name} loading="lazy"
-                  className="w-full h-full object-cover grayscale group-hover:grayscale-0 group-hover:scale-105 transition-all duration-700" />
-              </div>
-              <div className="p-6 flex flex-col flex-1">
-                <div className="text-[10px] uppercase tracking-[0.25em] text-primary mb-2">{t.category}</div>
-                <h3 className="font-serif text-2xl mb-3">{t.name}</h3>
-                <div className="grid grid-cols-2 gap-2 text-xs mb-4 border-y border-border py-3">
-                  <div>
-                    <div className="text-muted-foreground uppercase tracking-widest text-[9px] mb-1">Followers</div>
-                    <div className="text-foreground tabular-nums">{t.followers}</div>
-                  </div>
-                  <div>
-                    <div className="text-muted-foreground uppercase tracking-widest text-[9px] mb-1">Engagement</div>
-                    <div className="text-primary tabular-nums">{t.engagement}</div>
-                  </div>
-                </div>
-                <p className="text-muted-foreground text-sm font-light leading-relaxed mb-4 flex-1">{t.bio}</p>
-                <div className="text-primary font-serif text-xl mb-5">{t.price}</div>
-                <div className="grid grid-cols-2 gap-2 mt-auto">
-                  <button onClick={() => handleViewProfile(t.id)}
-                    className="border border-border py-3 text-[11px] uppercase tracking-[0.2em] hover:border-primary hover:text-primary transition-colors flex items-center justify-center gap-1.5">
-                    {!authLoading && !canAccess && <Lock className="size-3" />}
-                    View Profile
-                  </button>
-                    <button onClick={() => handleBookNow(t.id)}
-                      className="bg-primary text-primary-foreground py-3 text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors flex items-center justify-center gap-1.5">
-                    {!authLoading && !canAccess && <Lock className="size-3" />}
-                    Book Now
-                  </button>
-                </div>
-              </div>
-            </article>
-          ))}
+        
 
           {/* DB approved talents */}
           {filteredDb.map((t) => (
@@ -223,7 +205,7 @@ const TalentPage = () => {
             </article>
           ))}
 
-          {filtered.length === 0 && filteredDb.length === 0 && (
+          { filteredDb.length === 0 && (
             <p className="text-muted-foreground text-sm col-span-full text-center py-16">No talent found in this category.</p>
           )}
         </div>

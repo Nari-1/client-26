@@ -373,7 +373,7 @@ const ClientDetails = () => {
             </div>
 
             {profile?.role !== "client" && (
-              <p className="text-xs text-red-400">Invalid role.</p>
+              <p className="text-xs text-red-400">Invalid role.<p>Role: {profile?.role}</p></p>
             )}
           </form>
         </div>

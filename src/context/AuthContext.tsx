@@ -55,7 +55,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const fetchProfile = async (userId: string) => {
     authLog.debug("fetchProfile: fetching", userId);
-    const { data, error } = await supabase.from("profiles").select("*").eq("id", userId).single();
+    const { data, error } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
+
+  console.log("Profile data:", data);
+  console.log("Profile error:", error);
     if (error) { authLog.error("fetchProfile: error", error.message); return null; }
     authLog.info("fetchProfile: result", { id: data?.id, role: data?.role });
     if (latestUserId.current === userId) setProfile(data ?? null);
@@ -144,18 +147,31 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const authUser = data.user;
     latestUserId.current = authUser?.id ?? null;
 
-    if (authUser && expectedRole) {
-      const { data: existing } = await supabase.from("profiles").select("id").eq("id", authUser.id).maybeSingle();
-      if (!existing) {
-        await supabase.from("profiles").insert({
-          id: authUser.id,
-          email: authUser.email,
-          name: authUser.user_metadata?.name ?? email,
-          role: expectedRole,
-          status: expectedRole === "influencer" ? "pending" : "approved",
-        });
-      }
-    }
+    if (authUser) {
+  const role =expectedRole ||
+    (authUser.user_metadata?.role as "client" | "influencer");
+  const { data: existing } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("id", authUser.id)
+    .maybeSingle();
+
+  if (!existing) {
+  const { data: profileData, error: profileError } = await supabase
+    .from("profiles")
+    .insert({
+      id: authUser.id,
+      email: authUser.email,
+      name: authUser.user_metadata?.name ?? email,
+      role,
+      status: role === "influencer" ? "pending" : "approved",
+    })
+    .select();
+
+  console.log("Inserted profile:", profileData);
+  console.log("Insert error:", profileError);
+}
+}
 
     if (authUser) {
       await Promise.all([
