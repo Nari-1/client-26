@@ -1,118 +1,172 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { Lock } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { paymentLog } from "../log/paymentLog";
 import { supabase } from "@/lib/supabase";
 
+const loadRazorpay = (): Promise<boolean> =>
+  new Promise((resolve) => {
+    if ((window as any).Razorpay) { resolve(true); return; }
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+
+const RAZORPAY_KEY = import.meta.env.VITE_RAZORPAY_KEY_ID as string;
 
 const PaymentPage = () => {
-
-  const [method, setMethod] = useState("upi");
+  const [processing, setProcessing] = useState(false);
   const { user, profile, loading: authLoading, isSubscriptionActive } = useAuth();
   const navigate = useNavigate();
   const [talent, setTalent] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [hasClientDetails, setHasClientDetails] = useState<boolean | null>(null);
   const { talentId } = useParams();
-  const basePrice = talent?.basic_rate || 0;
-const gst = Math.round(basePrice * 0.18);
-const total = basePrice + gst;
-  
+  const [searchParams] = useSearchParams();
+
+  const tierParam = searchParams.get("tier") ?? "Basic";
+  const rateParam = searchParams.get("rate") ?? "";
+
+  // Parse rate from URL param first, fallback to talent.basic_rate
+  const rawRate = rateParam || talent?.basic_rate || "0";
+  const basePrice = parseFloat(String(rawRate).replace(/[^0-9.]/g, "")) || 0;
+  const gst = Math.round(basePrice * 0.18);
+  const total = basePrice + gst;
+  const totalPaise = Math.round(total * 100);
 
   const isInfluencer = profile?.role === "influencer";
-  useEffect(() => {
-  if (!talentId) return;
-
-  const fetchTalent = async () => {
-    const { data, error } = await supabase
-      .from("talent_profiles")
-      .select("*")
-      .eq("id", talentId)
-      .single();
-
-    if (error) {
-      console.error("Talent fetch error:", error.message);
-      return;
-    }
-
-    setTalent(data);
-    setLoading(false);
-  };
-
-  fetchTalent();
-}, [talentId]);
 
   useEffect(() => {
-    paymentLog.debug("PaymentPage guard", { authLoading, userId: user?.id, isSubscriptionActive, isInfluencer });
+    if (!talentId) return;
+    supabase.from("talent_profiles").select("*").eq("id", talentId).single()
+      .then(({ data, error }) => {
+        if (error) { paymentLog.error("Talent fetch error", error.message); return; }
+        setTalent(data);
+      });
+  }, [talentId]);
+
+  // Check client details
+  useEffect(() => {
+    if (!user) return;
+    supabase.from("client_profiles").select("company_name").eq("user_id", user.id).maybeSingle()
+      .then(({ data }) => setHasClientDetails(Boolean(data?.company_name?.trim())));
+  }, [user]);
+
+  useEffect(() => {
     if (authLoading) return;
-    if (!user) { paymentLog.warn("PaymentPage: no user — redirecting to login"); navigate("/login/client", { replace: true }); return; }
-    if (!isSubscriptionActive && !isInfluencer) { paymentLog.warn("PaymentPage: not subscribed — redirecting to subscription"); navigate("/subscription", { replace: true }); return; }
-    paymentLog.info("PaymentPage: access granted", { userId: user.id });
+    if (!user) { navigate("/login/client", { replace: true }); return; }
+    if (!isSubscriptionActive && !isInfluencer) { navigate("/subscription", { replace: true }); return; }
   }, [authLoading, user, isSubscriptionActive, isInfluencer, navigate]);
 
-  const handlePay = async (e: React.FormEvent) => {
-    e.preventDefault();
-    paymentLog.info("handlePay: submitted", { userId: user?.id, isSubscriptionActive });
+  const handlePay = async () => {
+    if (!user) { toast.error("Please login to complete your booking."); navigate("/login/client"); return; }
+    if (!isSubscriptionActive && !isInfluencer) { toast.error("Please subscribe to book talent."); navigate("/subscription"); return; }
+    if (!talentId || !talent) { toast.error("Select a talent before checkout."); return; }
 
-    if (!user) {
-      toast.error("Please login to complete your booking.");
-      navigate("/login/client");
+    // Require client details before payment
+    if (!hasClientDetails) {
+      toast.info("Please complete your client details first.");
+      navigate("/client/details");
       return;
     }
 
-    if (!isSubscriptionActive && !isInfluencer) {
-      toast.error("Please subscribe to book talent.");
-      navigate("/subscription");
+    setProcessing(true);
+    const loaded = await loadRazorpay();
+    if (!loaded) {
+      toast.error("Failed to load payment gateway. Check your internet connection.");
+      setProcessing(false);
       return;
     }
 
-    // TODO: replace these placeholders with real values from the selected talent.
-    // If you navigate to /payment from a talent card, you should pass talent_user_id
-    // (or talent_profile_id) via route state or URL params.
-    const clientUserId = user.id;
+    const options = {
+      key: RAZORPAY_KEY,
+      amount: totalPaise,
+      currency: "INR",
+      name: "GoldenMax Media",
+      description: `${tierParam} Package — ${talent.name}`,
+      image: `${window.location.origin}/src/assets/founder.jpg`,
+      prefill: {
+        email: profile?.email ?? user.email ?? "",
+        name: profile?.name ?? "",
+      },
+      theme: { color: "#c9a84c" },
+      handler: async (response: any) => {
+        paymentLog.info("Razorpay: payment success", { payment_id: response.razorpay_payment_id, userId: user.id });
 
-    const talentUserId = talentId;
+        const talentRefId = talent.user_id || talent.id;
 
-    if (!talentUserId) {
-      toast.error("Select a talent before checkout.");
-      return;
-    }
+        // Store transaction (best-effort)
+        const { error: txnError } = await supabase.from("store_txn").insert({
+          client_user_id: user.id,
+          talent_user_id: talentRefId,
+          talent_profile_id: talent.id,
+          talent_name: talent.name,
+          amount: total,
+          tier: tierParam,
+          razorpay_payment_id: response.razorpay_payment_id,
+          status: "paid",
+          created_at: new Date().toISOString(),
+        });
+        if (txnError) paymentLog.error("store_txn insert failed (non-blocking)", txnError.message);
 
-    const { error } = await supabase.from("booking_requets").insert({
-      client_user_id: clientUserId,
-      talent_user_id: talent.user_id,
-      status: "pending",
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+        // Create booking
+        const { error: bookingError } = await supabase.from("booking_requets").insert({
+          client_user_id: user.id,
+          talent_user_id: talentRefId,
+          status: "pending",
+          tier: tierParam,
+          razorpay_payment_id: response.razorpay_payment_id,
+          amount: total,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        });
+
+        if (bookingError) {
+          paymentLog.error("booking insert failed", bookingError.message);
+          console.error("Booking error:", bookingError);
+          toast.error(`Booking failed: ${bookingError.message}`);
+          setProcessing(false);
+          return;
+        }
+
+        toast.success("Booking confirmed! Redirecting to your hired team.");
+        setProcessing(false);
+        navigate("/client/hired");
+      },
+      modal: {
+        ondismiss: () => {
+          paymentLog.warn("Razorpay: modal dismissed");
+          toast.info("Payment cancelled.");
+          setProcessing(false);
+        },
+      },
+    };
+
+    const rzp = new (window as any).Razorpay(options);
+    rzp.on("payment.failed", (response: any) => {
+      paymentLog.error("Razorpay: payment failed", response.error);
+      toast.error("Payment failed: " + response.error.description);
+      setProcessing(false);
+      navigate(`/payment/${talentId}?tier=${encodeURIComponent(tierParam)}&rate=${encodeURIComponent(rateParam)}`);
     });
-
-    if (error) {
-      paymentLog.error("handlePay: booking_requets insert failed", error.message);
-      toast.error("Booking failed: " + error.message);
-      return;
-    }
-
-    paymentLog.info("handlePay: booking request created (pending)");
-    toast.success("Booking request sent! Status: pending.");
-    navigate("/client/dashboard");
+    rzp.open();
   };
 
-
+  if (authLoading || !user || (!isSubscriptionActive && !isInfluencer) || hasClientDetails === null) return null;
 
   return (
     <>
       <PageHeader
         eyebrow="Checkout"
         title={<>Secure <span className="italic text-primary">Checkout</span></>}
-        description="Complete your booking securely with our trusted payment system."
+        description="Complete your booking securely via Razorpay."
       />
 
-      {(authLoading || !user || (!isSubscriptionActive && !isInfluencer)) ? null : (
-        <section className="container-editorial pb-32">
-        <form onSubmit={handlePay} className="grid md:grid-cols-12 gap-10">
-          {/* Order Summary */}
+      <section className="container-editorial pb-32">
+        <div className="grid md:grid-cols-12 gap-10">
           <aside className="md:col-span-5 bg-surface border border-border p-8 h-fit">
             <div className="eyebrow mb-6">Order Summary</div>
             <div className="space-y-5 text-sm">
@@ -126,103 +180,47 @@ const total = basePrice + gst;
               </div>
               <div className="flex justify-between border-b border-border pb-4">
                 <span className="text-muted-foreground">Package</span>
-                <span>Premium · 3 Reels + Story Set</span>
+                <span>{tierParam}</span>
               </div>
               <div className="flex justify-between border-b border-border pb-4">
                 <span className="text-muted-foreground">Subtotal</span>
-                <span className="tabular-nums">₹{basePrice}</span>
+                <span className="tabular-nums">₹{basePrice.toLocaleString("en-IN")}</span>
               </div>
               <div className="flex justify-between border-b border-border pb-4">
                 <span className="text-muted-foreground">GST (18%)</span>
-                <span className="tabular-nums">₹{gst}</span>
+                <span className="tabular-nums">₹{gst.toLocaleString("en-IN")}</span>
               </div>
               <div className="flex justify-between pt-2">
                 <span className="font-serif text-xl">Total</span>
-                <span className="font-serif text-2xl text-primary tabular-nums"> ₹{total}</span>
+                <span className="font-serif text-2xl text-primary tabular-nums">₹{total.toLocaleString("en-IN")}</span>
               </div>
             </div>
           </aside>
 
-          {/* Payment */}
-          <div className="md:col-span-7 space-y-8">
+          <div className="md:col-span-7 flex flex-col justify-center gap-6">
             <div>
-              <div className="eyebrow mb-6">Payment Method</div>
-              <div className="grid grid-cols-3 gap-3">
-                {[
-                  { id: "upi", label: "UPI" },
-                  { id: "card", label: "Card" },
-                  { id: "netbanking", label: "Net Banking" },
-                ].map((m) => (
-                  <button
-                    type="button"
-                    key={m.id}
-                    onClick={() => setMethod(m.id)}
-                    className={`py-4 text-xs uppercase tracking-[0.2em] border transition-colors ${
-                      method === m.id
-                        ? "border-primary text-primary bg-primary/5"
-                        : "border-border text-muted-foreground hover:border-foreground"
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
+              <div className="eyebrow mb-3">Secure Payment via Razorpay</div>
+              <p className="text-muted-foreground text-sm leading-relaxed">
+                Pay securely using UPI, Credit/Debit Card, Net Banking, or Wallets.
+                Your booking is confirmed instantly after payment.
+              </p>
             </div>
 
-            {method === "upi" && (
-              <div>
-                <label className="text-[11px] uppercase tracking-[0.25em] text-muted-foreground mb-2 block">
-                  UPI ID
-                </label>
-                <input
-                  className="w-full bg-surface border border-border px-4 py-4 text-foreground focus:border-primary outline-none"
-                  placeholder="yourname@bank"
-                />
-              </div>
-            )}
-
-            {method === "card" && (
-              <div className="space-y-4">
-                <input
-                  className="w-full bg-surface border border-border px-4 py-4 focus:border-primary outline-none"
-                  placeholder="Card number"
-                />
-                <div className="grid grid-cols-2 gap-4">
-                  <input
-                    className="bg-surface border border-border px-4 py-4 focus:border-primary outline-none"
-                    placeholder="MM / YY"
-                  />
-                  <input
-                    className="bg-surface border border-border px-4 py-4 focus:border-primary outline-none"
-                    placeholder="CVC"
-                  />
-                </div>
-              </div>
-            )}
-
-            {method === "netbanking" && (
-              <select className="w-full bg-surface border border-border px-4 py-4 focus:border-primary outline-none">
-                <option>HDFC Bank</option>
-                <option>ICICI Bank</option>
-                <option>State Bank of India</option>
-                <option>Axis Bank</option>
-              </select>
-            )}
-
-            <p className="text-xs text-muted-foreground flex items-center gap-2">
-              <Lock className="size-3 text-primary" /> All transactions are secure and encrypted.
-            </p>
+            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+              <img src="https://razorpay.com/favicon.ico" className="size-4" alt="razorpay" />
+              Powered by Razorpay — 100% secure & encrypted
+            </div>
 
             <button
-              type="submit"
-              className="w-full bg-primary text-primary-foreground py-5 text-xs uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors"
+              onClick={handlePay}
+              disabled={processing || !talent}
+              className="w-full bg-primary text-primary-foreground py-5 text-xs uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors disabled:opacity-50"
             >
-              Pay Now
+              {processing ? "Opening Payment..." : `Pay ₹${total.toLocaleString("en-IN")} & Book`}
             </button>
           </div>
-        </form>
-        </section>
-      )}
+        </div>
+      </section>
     </>
   );
 };

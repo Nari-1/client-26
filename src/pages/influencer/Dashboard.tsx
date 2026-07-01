@@ -115,7 +115,7 @@ const InfluencerDashboard = () => {
       };
 
       const { error } = talent
-        ? await supabase.from("talent_profiles").update(payload).eq("user_id", user.id)
+        ? await supabase.from("talent_profiles").upsert({ ...payload, id: talent.id }, { onConflict: "user_id" })
         : await supabase.from("talent_profiles").insert(payload);
 
       if (error) throw new Error(error.message);

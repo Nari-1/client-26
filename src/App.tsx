@@ -20,6 +20,7 @@ import AdminLogin from "./pages/admin/AdminLogin.tsx";
 import AdminPanel from "./pages/admin/AdminPanel.tsx";
 import AdminLogs from "./pages/admin/AdminLogs.tsx";
 import InfluencerDashboard from "./pages/influencer/Dashboard.tsx";
+import InfluencerBookings from "./pages/influencer/Bookings.tsx";
 import ClientDashboard from "./pages/client/Dashboard.tsx";
 import InfluencerLogin from "./pages/login/InfluencerLogin.tsx";
 import ClientLogin from "./pages/login/ClientLogin.tsx";
@@ -28,6 +29,7 @@ import ResetPassword from "./pages/login/ResetPassword.tsx";
 
 import SubscriptionPage from "./pages/Subscription.tsx";
 import ClientDetails from "./pages/client/ClientDetails.tsx";
+import HiredTeam from "./pages/client/HiredTeam.tsx";
 
 
 const queryClient = new QueryClient();
@@ -63,8 +65,10 @@ const App = () => (
               <Route path="/achievements" element={<Achievements />} />
               <Route path="/subscription" element={<SubscriptionPage />} />
               <Route path="/influencer/dashboard" element={<InfluencerDashboard />} />
+              <Route path="/influencer/bookings" element={<InfluencerBookings />} />
               <Route path="/client/details" element={<ClientDetails />} />
               <Route path="/client/dashboard" element={<ClientDashboard />} />
+              <Route path="/client/hired" element={<HiredTeam />} />
               <Route path="*" element={<NotFound />} />
 
             </Route>

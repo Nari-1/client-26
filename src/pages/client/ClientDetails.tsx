@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
-import { Check } from "lucide-react";
 
 type ClientProfile = {
   user_id: string;
@@ -45,6 +44,7 @@ const lc = "text-[10px] uppercase tracking-[0.2em] text-muted-foreground block m
 
 const ClientDetails = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user, profile, loading, refreshProfile } = useAuth();
 
   const [saving, setSaving] = useState(false);
@@ -169,7 +169,8 @@ const ClientDetails = () => {
 
       toast.success("Client details saved.");
       await refreshProfile();
-      navigate("/client/dashboard");
+      const next = searchParams.get("next");
+      navigate(next ?? "/client/dashboard");
     } catch (err: any) {
       toast.error(err?.message ? "Save failed: " + err.message : "Save failed.");
     } finally {
@@ -185,21 +186,7 @@ const ClientDetails = () => {
     );
   }
 
-  // If details already completed, go straight to dashboard.
-  if (hasCompany) {
-    return (
-      <section className="container-editorial pt-16 pb-32 text-center">
-        <div className="inline-flex items-center justify-center gap-3 border border-border bg-surface p-8 rounded-md max-w-xl mx-auto">
-          <Check className="size-6 text-green-400" />
-          <div>
-            <div className="font-serif text-2xl mb-1">Client details completed</div>
-            <div className="text-muted-foreground text-sm">Redirecting to your dashboard...</div>
-          </div>
-        </div>
-        {setTimeout(() => navigate("/client/dashboard"), 1200) && null}
-      </section>
-    );
-  }
+  // If details already completed, just show the form pre-filled for editing (no redirect loop)
 
   return (
     <>

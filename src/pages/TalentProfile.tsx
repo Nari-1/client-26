@@ -16,58 +16,58 @@ const TalentProfile = () => {
 
   const isUuid = (value: string | undefined): boolean => {
     if (!value) return false;
-    return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-      value
-    );
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
   };
 
   const isInfluencer = profile?.role === "influencer";
 
-  // Step 1: authorization guard
-  // - Influencers can only view their OWN profile.
-  // - Clients must have an active subscription (and not just be logged in).
   useEffect(() => {
-    if (authLoading) return;
-    if (!user) {
-      navigate("/login/client", { replace: true });
+    // Wait for both auth AND profile to load before checking access
+    if (authLoading || !user) {
+      if (!authLoading && !user) navigate("/login/client", { replace: true });
       return;
     }
+    // profile may still be null while loading — wait for it
+    if (profile === null) return;
 
-    // Influencer: allow only if the profile belongs to them.
+    // Influencer: own profile = free, other profiles = need subscription
     if (isInfluencer) {
-      // If id is missing we can't verify ownership.
       if (!id) {
+        setAccessGranted(true);
         setSubscriptionChecked(true);
-        navigate("/influencer/dashboard", { replace: true });
         return;
       }
-
-      talentLog.debug("TalentProfile: influencer ownership check", { userId: user.id, talentId: id });
       supabase
         .from("talent_profiles")
         .select("user_id")
         .eq("id", id)
         .maybeSingle()
-        .then(({ data, error }) => {
-          if (error) {
-            talentLog.error("TalentProfile: ownership check error", error.message);
+        .then(async ({ data }) => {
+          const isOwn = data?.user_id === user.id;
+          if (isOwn) {
+            talentLog.info("TalentProfile: influencer viewing own profile — access granted");
+            setAccessGranted(true);
             setSubscriptionChecked(true);
-            navigate("/influencer/dashboard", { replace: true });
             return;
           }
-
-          if (!data || data.user_id !== user.id) {
-            talentLog.warn("TalentProfile: influencer denied (not owner)", { userId: user.id, talentOwner: data?.user_id });
+          // Not own — check subscription
+          const { data: sub } = await supabase
+            .from("subscriptions")
+            .select("expires_at")
+            .eq("user_id", user.id)
+            .eq("status", "active")
+            .maybeSingle();
+          const returnTo = `/talent/${id}`;
+          if (!sub || new Date() > new Date(sub.expires_at)) {
+            talentLog.warn("TalentProfile: influencer no subscription for other profile");
             setSubscriptionChecked(true);
-            navigate("/influencer/dashboard", { replace: true });
+            navigate(`/subscription?returnTo=${encodeURIComponent(returnTo)}`, { replace: true });
             return;
           }
-
-          talentLog.info("TalentProfile: influencer owner — access granted");
+          talentLog.info("TalentProfile: influencer subscribed — access granted");
           setAccessGranted(true);
           setSubscriptionChecked(true);
         });
-
       return;
     }
 
@@ -80,16 +80,17 @@ const TalentProfile = () => {
       .eq("status", "active")
       .maybeSingle()
       .then(({ data, error }) => {
+        const returnTo = id ? `/talent/${id}` : "/talent";
         if (error) {
           talentLog.error("TalentProfile: subscription check error", error.message);
           setSubscriptionChecked(true);
-          navigate("/subscription", { replace: true });
+          navigate(`/subscription?returnTo=${encodeURIComponent(returnTo)}`, { replace: true });
           return;
         }
         if (!data) {
           talentLog.warn("TalentProfile: no subscription row found", { userId: user.id });
           setSubscriptionChecked(true);
-          navigate("/subscription", { replace: true });
+          navigate(`/subscription?returnTo=${encodeURIComponent(returnTo)}`, { replace: true });
           return;
         }
         const today = new Date();
@@ -98,14 +99,14 @@ const TalentProfile = () => {
         if (today > expiry) {
           talentLog.warn("TalentProfile: subscription expired");
           setSubscriptionChecked(true);
-          navigate("/subscription", { replace: true });
+          navigate(`/subscription?returnTo=${encodeURIComponent(returnTo)}`, { replace: true });
           return;
         }
         talentLog.info("TalentProfile: access granted", { userId: user.id });
         setAccessGranted(true);
         setSubscriptionChecked(true);
       });
-  }, [authLoading, user, isInfluencer, id, navigate]);
+  }, [authLoading, user, profile, isInfluencer, id, navigate]);
 
   // Step 2: only fetch talent data after access is confirmed
   useEffect(() => {
@@ -223,14 +224,15 @@ const TalentProfile = () => {
                     <div className="font-serif text-2xl text-primary mb-3">{r.rate}</div>
                     {r.desc && <p className="text-muted-foreground text-sm leading-relaxed">{r.desc}</p>}
 
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/payment/${talent.id}`)}
-
-                      className="mt-4 block w-full text-center border border-primary text-primary py-3 text-[11px] uppercase tracking-[0.2em] hover:bg-primary hover:text-primary-foreground transition-colors"
-                    >
-                      Book {r.tier}
-                    </button>
+                    {!isInfluencer && (
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/payment/${talent.id}?tier=${encodeURIComponent(r.tier)}&rate=${encodeURIComponent(r.rate)}`)}
+                        className="mt-4 block w-full text-center border border-primary text-primary py-3 text-[11px] uppercase tracking-[0.2em] hover:bg-primary hover:text-primary-foreground transition-colors"
+                      >
+                        Book {r.tier}
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -246,13 +248,15 @@ const TalentProfile = () => {
             ) : talent.pricing ? (
               <div className="border border-border bg-surface p-6 max-w-sm">
                 <div className="font-serif text-2xl text-primary mb-4">{talent.pricing}</div>
-                <button
-                  type="button"
-                onClick={() => navigate(`/payment/${talent.id}`)}
-                  className="block w-full text-center bg-primary text-primary-foreground py-4 text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors"
-                >
-                  Book Now
-                </button>
+                {!isInfluencer && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/payment/${talent.id}?tier=Basic&rate=${encodeURIComponent(talent.pricing)}`)}
+                    className="block w-full text-center bg-primary text-primary-foreground py-4 text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-white transition-colors"
+                  >
+                    Book Now
+                  </button>
+                )}
               </div>
             ) : null}
           </div>
