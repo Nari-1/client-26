@@ -30,7 +30,7 @@ const PortfolioPage = () => (
                 <ArrowUpRight className="size-5" />
               </div>
             </div>
-            <div className="flex justify-between items-start gap-6">
+            <div className="flex flex-col md:flex-row md:justify-between md:items-start gap-4 md:gap-6">
               <div>
                 <div className="text-[11px] uppercase tracking-[0.25em] text-primary mb-2">
                   {p.category} · {p.type}
@@ -39,9 +39,9 @@ const PortfolioPage = () => (
                 <div className="text-muted-foreground text-sm mb-3">for {p.brand}</div>
                 <p className="text-muted-foreground font-light max-w-md">{p.description}</p>
               </div>
-              <span className="text-xs uppercase tracking-[0.2em] text-muted-foreground hover:text-primary whitespace-nowrap pt-2">
-                View Case Study →
-              </span>
+              <span className="text-xs uppercase tracking-[0.2em] text-primary md:text-muted-foreground md:hover:text-primary pt-1 md:pt-2">
+  View Case Study →
+</span>
             </div>
           </Link>
         ))}

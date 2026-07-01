@@ -143,7 +143,7 @@ const InfluencerDashboard = () => {
       <div className="mb-10 flex items-center justify-between">
         <div>
           <div className="eyebrow mb-2">Influencer Dashboard</div>
-          <h1 className="headline-serif text-4xl">Welcome, <span className="text-primary italic">{profile?.name}</span></h1>
+          <h1 className="headline-serif text-2xl sm:text-3xl md:text-4xl leading-tight">Welcome, <span className="text-primary italic">{profile?.name}</span></h1>
         </div>
         <button onClick={async () => { await logout(); navigate("/login/influencer"); }}
           className="text-xs uppercase tracking-[0.2em] text-muted-foreground hover:text-primary transition-colors">
@@ -155,7 +155,7 @@ const InfluencerDashboard = () => {
       <div className="grid md:grid-cols-2 gap-6 max-w-3xl mb-12">
         <Link
           to="/talent"
-          className="group border border-border bg-surface p-8 hover:border-primary transition-colors duration-300"
+          className="group border border-border bg-surface p-5 sm:p-8 hover:border-primary transition-colors duration-300"
         >
           <div className="text-primary text-2xl font-serif mb-3">01</div>
           <h2 className="font-serif text-xl mb-2 group-hover:text-primary transition-colors">Explore Talent</h2>
@@ -188,7 +188,8 @@ const InfluencerDashboard = () => {
 
       {/* Profile status card */}
       {talent && !showForm && (
-        <div className={`border p-6 mb-10 max-w-3xl ${
+        <div
+  className={`w-full max-w-3xl border p-4 sm:p-6 mb-10 overflow-hidden ${
           talent.status === "approved" ? "border-green-500/30 bg-green-500/5"
           : talent.status === "rejected" ? "border-red-500/30 bg-red-500/5"
           : "border-yellow-500/30 bg-yellow-500/5"
@@ -207,26 +208,28 @@ const InfluencerDashboard = () => {
                 {talent.status === "rejected" && "Your profile was rejected. Please update and resubmit."}
               </p>
             </div>
-            <div className="flex gap-3">
-              <button onClick={openForm}
-                className="px-6 py-3 text-[11px] uppercase tracking-[0.2em] border border-primary text-primary hover:bg-primary hover:text-primary-foreground transition-colors">
-                Edit
-              </button>
-              <button onClick={deleteTalent}
-                className="px-6 py-3 text-[11px] uppercase tracking-[0.2em] border border-red-400 text-red-400 hover:bg-red-400/10 transition-colors">
-                Delete
-              </button>
-            </div>
+           <div className="w-full sm:w-auto">
+  <button
+    onClick={openForm}
+    className="w-full sm:w-auto px-6 py-3 text-[11px] uppercase tracking-[0.2em] border border-primary text-primary hover:bg-primary hover:text-primary-foreground transition-colors"
+  >
+    Edit Profile
+  </button>
+</div>
           </div>
 
           {/* Profile preview — all filled fields */}
           <div className="grid md:grid-cols-3 gap-6 border-t border-border pt-6">
             {talent.image_url && (
-              <div className="md:col-span-1">
-                <img src={talent.image_url} alt={talent.name} className="w-full aspect-square object-cover border border-border" />
-              </div>
+              <div className="w-full md:col-span-1 overflow-hidden rounded-lg">
+                  <img
+                    src={talent.image_url}
+                    alt={talent.name}
+                     className="w-full h-auto object-cover rounded-lg"
+                  />
+                </div>
             )}
-            <div className={`${talent.image_url ? "md:col-span-2" : "md:col-span-3"} grid grid-cols-2 gap-4 text-sm`}>
+            <div className={`${talent.image_url ? "md:col-span-2" : "md:col-span-3"} grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm`}>
               {[
                 ["Name", talent.name],
                 ["Category", talent.category],
